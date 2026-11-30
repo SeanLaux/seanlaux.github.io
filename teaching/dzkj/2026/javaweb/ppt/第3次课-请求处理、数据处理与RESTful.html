@@ -1,0 +1,2604 @@
+<!--
+================================================================================
+  《Java Web 应用开发》交互式教学课件 · 单课空白模板
+================================================================================
+
+【结构顺序（严格遵守，否则渲染失败）】
+  <head>…</head>                    CSS样式（配色/布局/代码高亮/分类色条/水印等）
+  <body>
+    <div class="topbar">             顶栏（logo/标题/教师模式标识）
+    <div class="rail" id="rail">     左侧步骤轨道（JS动态渲染）
+    <div id="stage">                 主舞台（JS动态渲染）
+    <div id="toast">                 消息提示
+    【替换点6】&lt;script id="src-*">   源码容器（每个代码文件一个）
+    【替换点7】&lt;script id="kp-*">    知识点内容（每个知识点一个）
+    &lt;script>主JS第一段&lt;/script&gt;      常量+COURSE配置+工具函数+渲染+防复制
+    &lt;script id="tpl-*">             内置6个信息步骤模板（goal/env/struct/verify/std/summary）
+    &lt;script>主JS第二段&lt;/script&gt;      水印+版权+劫持render+首次render()调用
+  </body>
+
+【使用方法】搜索 "__" 定位所有占位符，共7处替换点：
+  【替换点1】<title> 与 顶栏文案：第一次课 · Spring 框架实战 / 学生信息管理系统 / RESTful / Java Web 应用开发
+  【替换点2】COPYRIGHT_TEXT  页脚版权文字
+  【替换点3】WATERMARK_TEXT  水印文字（建议10~16字，过长会重叠）
+  【替换点4】const COURSE = {…}   课程元数据 + KPMETA + steps[]
+  【替换点5】（已内置5类知识点，Servlet章节解除 sec 注释即可新增安全配置类）
+  【替换点6】添加 &lt;script type="text/plain" id="src-xxx"> 源码块
+  【替换点7】添加 &lt;script type="text/html"  id="kp-xxx">  知识点块
+
+【源码级开关（无UI按钮）】
+  const TEACHER_MODE = false;   // true=教师可复制  false=学生防复制（默认）
+  const SHOW_COPYRIGHT = true;  // 底部版权信息条
+  const SHOW_WATERMARK = true;  // 全屏斜向水印
+
+【默认环境配置】
+  JDK 17 LTS + IntelliJ IDEA 2024.1 + Apache Tomcat 10.1.59 + Maven 3.9+ + Jakarta EE 9+
+  pom.xml 4个标准依赖：
+    jakarta.servlet:jakarta.servlet-api:6.0.0          (provided)
+    jakarta.servlet.jsp:jakarta.servlet.jsp-api:3.1.1  (provided)
+    jakarta.servlet.jsp.jstl:jakarta.servlet.jsp.jstl-api:3.0.0
+    org.glassfish.web:jakarta.servlet.jsp.jstl:3.0.1
+================================================================================
+-->
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第3次课 · 请求处理、数据处理与 RESTful · 学生信息管理系统</title>
+<style>
+:root{
+  --bg:#eef1f6;--panel:#fff;--line:#e1e7ef;--line2:#eef2f7;
+  --text:#1f2328;--muted:#6b7480;--brand:#e8632a;--brand2:#cf5320;
+  --data:#0b6b53;--data2:#8a5a00;
+  --codebg:#ffffff;--gut:#f7f9fc;--gut2:#fbfcfe;
+  --basic:#0969da;--object:#8250df;--flow:#1a7f37;--request:#bc4c00;--tag:#bf3989;
+  --std:#4a5563;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html{scroll-behavior:smooth;}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB","Source Han Sans SC",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-size:14px;line-height:1.75;}
+button{font-family:inherit;cursor:pointer;}
+code,pre,.mono{font-family:"JetBrains Mono","Cascadia Mono",Consolas,"Courier New","Microsoft YaHei",monospace;}
+body.student-mode,body.student-mode *{-webkit-user-select:none!important;user-select:none!important;}
+body.student-mode .kp-body,body.student-mode .kp-body *{-webkit-user-select:text!important;user-select:text!important;}
+
+.topbar{position:sticky;top:0;z-index:80;background:#1b2430;color:#fff;
+  display:flex;align-items:center;gap:22px;padding:10px 22px;flex-wrap:wrap;
+  box-shadow:0 2px 14px rgba(15,25,40,.22);}
+.brand{display:flex;align-items:center;gap:12px;min-width:270px;}
+.logo{width:42px;height:42px;flex:0 0 42px;border-radius:10px;background:linear-gradient(135deg,#ff8a4c,#e8632a);
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;letter-spacing:.5px;}
+.b1{font-size:15.5px;font-weight:700;letter-spacing:.3px;}
+.b2{font-size:12px;color:#9fb0c4;margin-top:1px;letter-spacing:.4px;}
+.tmode{margin-left:auto;font-size:12.5px;padding:5px 12px;border-radius:999px;
+  background:#2d3a49;color:#c3cfdd;border:1px solid #3a495b;}
+.tmode.on{background:#e8f7ee;color:#12693a;border-color:#6ebf8a;}
+
+.rail{position:sticky;top:62px;z-index:70;background:#fff;border-bottom:1px solid var(--line);
+  padding:9px 22px;display:flex;gap:8px;overflow-x:auto;white-space:nowrap;
+  box-shadow:0 2px 8px rgba(20,35,60,.05);}
+.rail::-webkit-scrollbar{height:5px;}
+.rail::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px;}
+.stepchip{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);
+  border-radius:999px;padding:6px 14px;font-size:13px;color:#48525f;transition:.16s;flex:0 0 auto;}
+.stepchip .n{width:19px;height:19px;border-radius:50%;background:#eef2f7;color:#5b6673;font-size:11.5px;
+  display:flex;align-items:center;justify-content:center;font-weight:700;}
+.stepchip:hover{border-color:#b9c6d6;background:#f7fafd;}
+.stepchip.active{background:#1b2430;border-color:#1b2430;color:#fff;font-weight:700;}
+.stepchip.active .n{background:var(--brand);color:#fff;}
+.stepchip.done .n{background:#d8f0e2;color:#1a7f37;}
+
+.wrap{max-width:1600px;margin:0 auto;padding:22px 22px 80px;}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  box-shadow:0 3px 16px rgba(23,40,70,.06);padding:26px 30px;}
+.step-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:6px;flex-wrap:wrap;}
+.step-kind{font-size:12px;font-weight:700;letter-spacing:.6px;padding:4px 11px;border-radius:6px;
+  background:#eef4ff;color:#0969da;flex:0 0 auto;margin-top:3px;}
+.step-kind.code{background:#fff1e8;color:#c9541c;}
+.step-kind.env{background:#e8f7ee;color:#12693a;}
+.step-kind.std{background:#f4edff;color:#8250df;}
+.step-title{font-size:20px;font-weight:800;letter-spacing:.2px;margin:0;}
+.step-sub{color:var(--muted);font-size:13px;margin-top:2px;}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;margin-top:4px;}
+.pill{font-size:12px;padding:4px 11px;border-radius:999px;background:#f2f5f9;color:#55606d;border:1px solid #e6ecf4;}
+.pill.time{background:#fff8ec;color:#9a6400;border-color:#f6e3c4;}
+.pill.file{background:#eef7f1;color:#12693a;border-color:#d5ebdd;}
+
+.workbench{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(360px,1fr);
+  gap:18px;align-items:start;margin-top:18px;}
+@media (max-width:1180px){.workbench{grid-template-columns:1fr;}}
+
+.left-col{min-width:0;display:flex;flex-direction:column;gap:16px;}
+.guide-box{background:#f8fafd;border:1px solid var(--line);border-left:4px solid var(--brand);
+  border-radius:10px;padding:14px 18px;}
+.guide-box h4{margin:0 0 8px;font-size:14px;color:#243040;letter-spacing:.3px;}
+.guide-box ol{margin:0;padding-left:20px;}
+.guide-box li{margin:5px 0;font-size:13.5px;color:#3c4757;}
+.guide-box li b{color:#16202c;}
+
+.code-panel{background:var(--codebg);border:1px solid #dde4ee;border-radius:12px;
+  overflow:hidden;box-shadow:0 4px 18px rgba(22,40,70,.07);}
+.code-head{display:flex;align-items:center;gap:12px;padding:9px 14px;background:#f8fafc;
+  border-bottom:1px solid #e5ebf3;flex-wrap:wrap;}
+.filedot{display:flex;gap:5px;}
+.filedot i{width:10px;height:10px;border-radius:50%;display:block;}
+.code-file{font-size:13px;font-weight:700;color:#33404f;letter-spacing:.3px;}
+.code-file small{font-weight:400;color:var(--muted);margin-left:6px;}
+.codeacts{margin-left:auto;display:flex;gap:8px;}
+.mini-btn{background:#fff;border:1px solid #d6dfea;color:#41505f;border-radius:7px;
+  padding:5px 12px;font-size:12.5px;transition:.15s;}
+.mini-btn:hover{background:#eef4fb;border-color:#b7c9dd;color:#12212f;}
+.mini-btn.ok{background:#e8f7ee;border-color:#bfe3cd;color:#12693a;}
+.mini-btn:disabled{opacity:.5;cursor:not-allowed;}
+
+.legend{display:flex;gap:6px;flex-wrap:wrap;padding:8px 14px;background:#fcfdff;
+  border-bottom:1px solid #eef2f8;}
+.lg{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#5d6875;
+  background:#fff;border:1px solid #e6ecf4;border-radius:999px;padding:3px 10px;}
+.lg b{font-size:12.5px;}
+
+.code-body{max-height:640px;overflow:auto;padding:8px 0;background:var(--codebg);}
+.code-body::-webkit-scrollbar{width:10px;height:10px;}
+.code-body::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:5px;}
+.code-body::-webkit-scrollbar-track{background:#f4f7fb;}
+.cl{display:flex;align-items:flex-start;min-height:22px;border-left:3px solid transparent;}
+.cl:hover{background:#f4f8ff;}
+.cl.clickable{cursor:pointer;}
+.cl.clickable:hover{background:#eaf3ff;}
+.cl.active{background:#e4f0ff!important;border-left-color:#0969da!important;}
+.cl .ic{flex:0 0 30px;text-align:center;font-size:13px;line-height:22px;user-select:none;padding-top:1px;}
+.cl .ln{flex:0 0 40px;text-align:right;padding-right:12px;font-size:12px;color:#a6b3c2;
+  line-height:22px;user-select:none;font-family:Consolas,monospace;}
+.cl.active .ln{color:#0969da;font-weight:700;}
+.cl .src{flex:1 1 auto;white-space:pre;padding-right:20px;font-size:13px;line-height:22px;
+  color:#1f2328;font-family:"JetBrains Mono","Cascadia Mono",Consolas,"Courier New",monospace;}
+.cl.marked{border-left-width:3px;border-left-style:solid;}
+.cl.marked.k-basic{border-left-color:var(--basic);background:rgba(9,105,218,.035);}
+.cl.marked.k-object{border-left-color:var(--object);background:rgba(130,80,223,.035);}
+.cl.marked.k-flow{border-left-color:var(--flow);background:rgba(26,127,55,.035);}
+.cl.marked.k-request{border-left-color:var(--request);background:rgba(188,76,0,.035);}
+.cl.marked.k-tag{border-left-color:var(--tag);background:rgba(191,57,137,.035);}
+.cl.marked:hover{filter:saturate(1.15);}
+.code-body .cl.marked:hover{background:#eff5ff;}
+.code-body .cl.active .ic{transform:scale(1.25);}
+
+.tok-cmt{color:#6e7781;font-style:italic;}
+.tok-kw{color:#cf222e;font-weight:700;}
+.tok-str{color:#0a3069;}
+.tok-num{color:#0550ae;}
+.tok-tag{color:#116329;font-weight:700;}
+.tok-attr{color:#0550ae;}
+.tok-punc{color:#57606a;}
+.tok-jsp{color:#8250df;font-weight:700;}
+.tok-jspcode{color:#953800;}
+.tok-el{color:#8250df;font-weight:700;background:#faf5ff;border-radius:3px;padding:0 2px;}
+.tok-dir{color:#bf3989;font-weight:700;}
+
+.kp-panel{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+  box-shadow:0 4px 18px rgba(22,40,70,.07);position:sticky;top:118px;max-height:calc(100vh - 140px);
+  display:flex;flex-direction:column;}
+@media (max-width:1180px){.kp-panel{position:static;max-height:none;}}
+.kp-head{display:flex;align-items:center;gap:10px;padding:11px 16px;
+  background:linear-gradient(135deg,#f7f9fc,#eef3fa);border-bottom:1px solid #e5ebf3;flex-wrap:wrap;}
+.kp-head .t{font-size:14px;font-weight:800;color:#1b2430;letter-spacing:.3px;}
+.kp-head .hint{font-size:11.5px;color:var(--muted);}
+.kp-nav{margin-left:auto;display:flex;gap:6px;}
+.kp-nav button{background:#fff;border:1px solid #d6dfea;border-radius:7px;padding:4px 10px;
+  font-size:12px;color:#41505f;}
+.kp-nav button:hover{background:#eef4fb;border-color:#b7c9dd;}
+.kp-nav button:disabled{opacity:.4;cursor:not-allowed;}
+.kp-chips{display:flex;gap:6px;flex-wrap:wrap;padding:9px 14px;border-bottom:1px solid #eef2f8;background:#fcfdff;}
+.kchip{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:4px 10px;border-radius:999px;
+  background:#f3f6fa;border:1px solid #e3eaf3;color:#4c5765;transition:.15s;}
+.kchip:hover{background:#e9f1fb;border-color:#c3d5e9;}
+.kchip.on{background:#1b2430;border-color:#1b2430;color:#fff;font-weight:700;}
+.kp-body{padding:16px 18px 24px;overflow:auto;flex:1 1 auto;}
+.kp-body::-webkit-scrollbar{width:9px;}
+.kp-body::-webkit-scrollbar-thumb{background:#cfd8e3;border-radius:5px;}
+.kp-empty{text-align:center;color:#8b96a5;padding:50px 20px;font-size:14px;line-height:2;}
+.kp-empty .big{font-size:40px;display:block;margin-bottom:12px;}
+.kp-empty b{color:#2d3a49;}
+.kpcard{border:1px solid #e6ecf4;border-radius:11px;overflow:hidden;margin-bottom:16px;background:#fff;}
+.kpcard-head{display:flex;align-items:center;gap:9px;padding:11px 14px;border-bottom:1px solid #eef2f8;}
+.kpcard-head .ic{font-size:16px;}
+.kpcard-head .tt{font-size:15px;font-weight:800;color:#141b23;}
+.kpcard-head .cat{margin-left:auto;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:6px;}
+.kpcard-body{padding:14px 16px 18px;font-size:13.5px;color:#2c3540;}
+.kp-def{background:#f7fafd;border:1px solid #e6eef7;border-left:4px solid #4a90d9;
+  border-radius:8px;padding:11px 14px;margin-bottom:14px;color:#26313d;}
+.kpcard h5{margin:16px 0 8px;font-size:13.5px;color:#16202c;display:flex;align-items:center;gap:7px;
+  padding-bottom:5px;border-bottom:1px dashed #e3eaf3;}
+.kpcard h5:first-of-type{margin-top:6px;}
+.kpcard ul,.kpcard ol{margin:6px 0;padding-left:20px;}
+.kpcard li{margin:4px 0;}
+.kpcard b{color:#101820;}
+table.kpt{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:12.8px;}
+table.kpt th{background:#f4f7fb;color:#2b3542;text-align:left;padding:7px 10px;
+  border:1px solid #e3eaf3;font-weight:700;}
+table.kpt td{padding:7px 10px;border:1px solid #e8eef6;vertical-align:top;}
+table.kpt tr:nth-child(even) td{background:#fbfcfe;}
+table.kpt code{background:#eef4fb;padding:1px 5px;border-radius:4px;font-size:12px;color:#0a3d78;}
+pre.kpcode{background:#f8fafc;border:1px solid #e5ebf3;border-radius:8px;padding:11px 13px;
+  overflow-x:auto;font-size:12.6px;line-height:1.7;color:#1f2937;margin:8px 0 12px;white-space:pre;}
+pre.kpcode .c-str{color:#0a3069;}
+pre.kpcode .c-kw{color:#cf222e;font-weight:700;}
+pre.kpcode .c-cmt{color:#6e7781;font-style:italic;}
+pre.kpcode .c-jsp{color:#8250df;font-weight:700;}
+pre.kpcode .c-el{color:#8250df;font-weight:700;}
+pre.kpcode .c-tag{color:#116329;font-weight:700;}
+.tip{background:#e8f7ee;border:1px solid #bfe3cd;border-left:4px solid #1a7f37;
+  border-radius:7px;padding:9px 13px;margin:10px 0;font-size:13px;color:#124225;}
+.warn{background:#fff8ec;border:1px solid #f6e3c4;border-left:4px solid #bc4c00;
+  border-radius:7px;padding:9px 13px;margin:10px 0;font-size:13px;color:#6b3f00;}
+.std{background:#f4edff;border:1px solid #e0d1ff;border-left:4px solid #8250df;
+  border-radius:7px;padding:9px 13px;margin:10px 0;font-size:13px;color:#4a2e87;}
+.kplink{display:inline-block;margin:3px 4px 3px 0;padding:4px 10px;border-radius:6px;
+  background:#eef4fb;border:1px solid #cfe0f2;color:#0a3d78;font-size:12px;cursor:pointer;}
+.kplink:hover{background:#ddeaf8;}
+
+.info-section{margin-top:18px;}
+.info-section h3{font-size:17px;margin:20px 0 10px;color:#1b2430;padding-left:10px;border-left:4px solid var(--brand);}
+.info-section h4{font-size:14.5px;margin:16px 0 8px;color:#2d3a49;}
+.info-section p{font-size:13.5px;color:#3c4757;margin:8px 0;}
+.info-section ul,.info-section ol{padding-left:22px;}
+.info-section li{margin:4px 0;font-size:13.5px;color:#3c4757;}
+.info-section table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13px;}
+.info-section table th,.info-section table td{border:1px solid #e3eaf3;padding:8px 12px;text-align:left;}
+.info-section table th{background:#f4f7fb;color:#2b3542;}
+.pom-box{background:#f6f8fa;color:#24292f;border:1px solid #d0d7de;border-left:4px solid #0969da;border-radius:10px;padding:18px 22px;font-family:"JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;font-size:13.5px;line-height:1.75;white-space:pre;overflow-x:auto;tab-size:4;box-shadow:0 1px 3px rgba(0,0,0,.06);margin:14px 0;}
+.pom-box .p-kw{color:#cf222e;font-weight:600;}
+.pom-box .p-str{color:#0a3069;}
+.pom-box .p-tag{color:#116329;}
+.pom-box .p-cmt{color:#6e7781;font-style:italic;}
+.pom-box .p-num{color:#953800;}
+.tree{background:#f8fafc;border:1px solid #e5ebf3;border-radius:10px;padding:16px 20px;font-family:"JetBrains Mono",Consolas,monospace;
+  font-size:13px;line-height:1.9;white-space:pre;margin:10px 0;color:#3c4757;}
+.tree .dir{color:#0969da;font-weight:700;}.tree .file{color:#1f2328;}.tree .note{color:#8b96a5;font-style:italic;}
+.browser-mock{background:#fff;border:1px solid #dde4ee;border-radius:10px;overflow:hidden;margin:14px 0;max-width:680px;}
+.browser-bar{background:#f4f7fb;padding:8px 12px;display:flex;gap:6px;align-items:center;border-bottom:1px solid #e5ebf3;}
+.browser-bar i{width:10px;height:10px;border-radius:50%;}
+.browser-url{flex:1;background:#fff;border:1px solid #d6dfea;border-radius:6px;padding:4px 10px;font-size:12px;color:#5b6673;font-family:Consolas,monospace;}
+.browser-body{padding:24px;background:#fff;min-height:160px;}
+.kpi-row{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0;}
+.kpi{flex:1 1 180px;background:linear-gradient(135deg,#fff8ec,#fef3e2);border:1px solid #f6e3c4;border-radius:10px;padding:14px 16px;}
+.kpi .v{font-size:22px;font-weight:800;color:#cf5320;}
+.kpi .l{font-size:12px;color:#8a5a00;margin-top:4px;}
+.sumgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:14px;}
+.kitem{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;gap:10px;align-items:flex-start;cursor:pointer;transition:.18s;}
+.kitem:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(23,40,70,.1);border-color:#b7c9dd;}
+.kitem .ic{font-size:22px;flex:0 0 30px;}
+.kitem .kt{font-size:13.5px;font-weight:700;color:#1b2430;}
+.kitem .kc{font-size:11.5px;color:#7b8795;margin-top:3px;}
+
+.navrow{display:flex;justify-content:space-between;margin-top:22px;gap:10px;flex-wrap:wrap;}
+.navrow button{background:#fff;border:1px solid #d6dfea;color:#41505f;border-radius:8px;padding:8px 18px;font-size:13.5px;}
+.navrow button.primary{background:linear-gradient(135deg,#ff8a4c,#e8632a);color:#fff;border-color:transparent;font-weight:700;}
+.navrow button:hover{filter:brightness(1.05);}
+.navrow button:disabled{opacity:.4;cursor:not-allowed;}
+
+.toast{position:fixed;right:20px;bottom:24px;z-index:999;padding:12px 20px;border-radius:10px;
+  font-size:13.5px;color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.2);opacity:0;transform:translateY(20px);
+  transition:.25s;pointer-events:none;max-width:360px;}
+.toast.show{opacity:1;transform:translateY(0);}
+.toast.ok{background:#1a7f37;}
+.toast.err{background:#cf222e;}
+.toast.warn{background:#bc4c00;}
+
+/* ============ 水印 ============ */
+.wm-layer{position:fixed;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:9998;overflow:hidden;}
+.wm-layer .wm-tile{position:absolute;color:rgba(9,105,218,.13);font:700 24px/1.2 "Microsoft YaHei",sans-serif;
+  transform:rotate(-28deg);white-space:nowrap;letter-spacing:2px;user-select:none;}
+/* ============ 页脚版权 ============ */
+.cr-foot{margin-top:24px;padding:14px 18px;text-align:center;font-size:12.5px;color:#6e7781;
+  border-top:1px solid #eaeef2;background:#f6f8fa;border-radius:0 0 10px 10px;line-height:1.8;}
+.cr-foot b{color:#24292f;}.cr-foot .dot{color:#d0d7de;margin:0 8px;}
+/* ==== 构建注入：信息页补充样式（envt 表格 / 错误清单 / 小结卡片 / 流程图）==== */
+.info-section table.envt{width:100%;border-collapse:collapse;margin:10px 0;font-size:13px;}
+.info-section table.envt th,.info-section table.envt td{border:1px solid #e3eaf3;padding:8px 12px;text-align:left;vertical-align:top;}
+.info-section table.envt th{background:#f4f7fb;color:#2b3542;}
+.info-section .err-list{margin:14px 0;display:flex;flex-direction:column;gap:10px;}
+.info-section .err-item{display:flex;gap:10px;background:#fff8f8;border:1px solid #f6d5d5;border-left:4px solid #cf222e;border-radius:8px;padding:10px 13px;}
+.info-section .err-no{flex:none;width:24px;height:24px;border-radius:50%;background:#cf222e;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;}
+.info-section .err-why{color:#8a5a00;}
+.info-section .err-fix{color:#12693a;}
+.info-section .summary-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:14px;}
+.info-section .sum-card{background:#f8fafc;border:1px solid #e5ebf3;border-radius:10px;padding:14px 16px;}
+.info-section .sum-card h4{margin:0 0 8px;color:#0969da;font-size:14px;}
+.info-section .sum-card ul{padding-left:20px;margin:0;}
+.info-section .sum-card li{font-size:12.8px;color:#3c4757;margin:5px 0;line-height:1.6;}
+.info-section .flowchart{background:#f8fafc;border:1px solid #e5ebf3;border-radius:10px;padding:14px 18px;font-family:"JetBrains Mono",Consolas,monospace;font-size:12.5px;line-height:1.9;white-space:pre;overflow-x:auto;color:#1f2328;}
+
+</style>
+</head>
+<body class="student-mode">
+
+<!-- ============ 顶栏 ============ -->
+<div class="topbar">
+  <div class="brand">
+    <div class="logo">RESTful</div>
+    <div>
+      <div class="b1">Java Web 应用开发</div>
+      <div class="b2">第3次课 · 请求处理、数据处理与 RESTful · 学生信息管理系统</div>
+    </div>
+  </div>
+  <div class="tmode" id="tmode">🛡️ 教师模式：关闭</div>
+</div>
+
+<!-- ============ 步骤轨道 ============ -->
+<div class="rail" id="rail"></div>
+
+<!-- ============ 主舞台 ============ -->
+<div class="wrap" id="stage"></div>
+
+<!-- ============ Toast ============ -->
+<div class="toast" id="toast"></div>
+
+<!-- ============ 源码容器（script text/plain 避免嵌套解析问题） ============ -->
+
+<!-- ==================================================================== -->
+<!-- 【替换点6】源码容器区（自动构建） -->
+<script type="text/plain" id="src-pom.xml">
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.example</groupId>
+    <artifactId>springmvc-rest-student</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <packaging>war</packaging>
+
+    <properties>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <spring.version>6.2.18</spring.version>
+        <jackson.version>2.18.3</jackson.version>
+    </properties>
+
+    <dependencies>
+        <!-- ① Servlet 6.0 API -->
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <version>6.0.0</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- ② JSP 3.1 API -->
+        <dependency>
+            <groupId>jakarta.servlet.jsp</groupId>
+            <artifactId>jakarta.servlet.jsp-api</artifactId>
+            <version>3.1.1</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- ③④ JSTL 3.0 API + 实现 -->
+        <dependency>
+            <groupId>jakarta.servlet.jsp.jstl</groupId>
+            <artifactId>jakarta.servlet.jsp.jstl-api</artifactId>
+            <version>3.0.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.web</groupId>
+            <artifactId>jakarta.servlet.jsp.jstl</artifactId>
+            <version>3.0.1</version>
+        </dependency>
+
+        <!-- ⑤ MySQL 8.x 驱动 -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <version>8.0.33</version>
+        </dependency>
+
+        <!-- ⑥ Spring MVC -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+            <version>${spring.version}</version>
+        </dependency>
+
+        <!-- ⑦ JSON：Jackson 核心 -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <version>${jackson.version}</version>
+        </dependency>
+
+        <!-- ⑧ JSON：Java 8 时间类型（LocalDate 等）支持，缺它序列化会报错 -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
+            <version>${jackson.version}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>springmvc-rest-student</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <version>3.4.0</version>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+
+</script>
+<script type="text/plain" id="src-init.sql">
+-- 学生信息管理系统 · 建库建表（沿用前两次课，已建过可跳过）
+CREATE DATABASE IF NOT EXISTS student_db
+    DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+USE student_db;
+
+DROP TABLE IF EXISTS student;
+CREATE TABLE student (
+    id          INT PRIMARY KEY AUTO_INCREMENT,
+    name        VARCHAR(30)  NOT NULL,
+    gender      VARCHAR(4)   NOT NULL,
+    age         INT,
+    major       VARCHAR(50),
+    enroll_date DATE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO student(name, gender, age, major, enroll_date) VALUES
+('张三', '男', 20, '计算机科学与技术', '2024-09-01'),
+('李四', '女', 19, '软件工程',         '2025-09-01'),
+('王五', '男', 21, '网络工程',         '2023-09-01');
+
+</script>
+<script type="text/plain" id="src-jdbc.properties">
+# 数据库连接四要素
+jdbc.driver=com.mysql.cj.jdbc.Driver
+jdbc.url=jdbc:mysql://localhost:3306/student_db?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+jdbc.username=root
+jdbc.password=123456
+
+</script>
+<script type="text/plain" id="src-web.xml">
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee
+                             https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
+         version="6.0">
+
+    <!-- ① 编码过滤器：POST 表单中文乱码的根治方案 -->
+    <filter>
+        <filter-name>characterEncodingFilter</filter-name>
+        <filter-class>org.springframework.web.filter.CharacterEncodingFilter</filter-class>
+        <init-param>
+            <param-name>encoding</param-name>
+            <param-value>UTF-8</param-value>
+        </init-param>
+        <init-param>
+            <param-name>forceEncoding</param-name>
+            <param-value>true</param-value>
+        </init-param>
+    </filter>
+    <filter-mapping>
+        <filter-name>characterEncodingFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
+    <!-- ② 根容器：Service / DAO -->
+    <context-param>
+        <param-name>contextConfigLocation</param-name>
+        <param-value>classpath:applicationContext.xml</param-value>
+    </context-param>
+    <listener>
+        <listener-class>org.springframework.web.context.ContextLoaderListener</listener-class>
+    </listener>
+
+    <!-- ③ 前端控制器 -->
+    <servlet>
+        <servlet-name>dispatcher</servlet-name>
+        <servlet-class>org.springframework.web.servlet.DispatcherServlet</servlet-class>
+        <init-param>
+            <param-name>contextConfigLocation</param-name>
+            <param-value>classpath:spring-mvc.xml</param-value>
+        </init-param>
+        <load-on-startup>1</load-on-startup>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>dispatcher</servlet-name>
+        <url-pattern>/</url-pattern>
+    </servlet-mapping>
+
+    <welcome-file-list>
+        <welcome-file>index.jsp</welcome-file>
+    </welcome-file-list>
+</web-app>
+
+</script>
+<script type="text/plain" id="src-applicationContext.xml">
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns:context="http://www.springframework.org/schema/context"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+                           http://www.springframework.org/schema/beans/spring-beans.xsd
+                           http://www.springframework.org/schema/context
+                           http://www.springframework.org/schema/context/spring-context.xsd">
+
+    <context:component-scan base-package="com.example.springmvc.service"/>
+
+</beans>
+
+</script>
+<script type="text/plain" id="src-spring-mvc.xml">
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns:context="http://www.springframework.org/schema/context"
+       xmlns:mvc="http://www.springframework.org/schema/mvc"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+                           http://www.springframework.org/schema/beans/spring-beans.xsd
+                           http://www.springframework.org/schema/context
+                           http://www.springframework.org/schema/context/spring-context.xsd
+                           http://www.springframework.org/schema/mvc
+                           http://www.springframework.org/schema/mvc/spring-mvc.xsd">
+
+    <context:component-scan base-package="com.example.springmvc.controller"/>
+
+    <!-- ① 注解驱动：自动装配 Jackson 消息转换器，
+            只要类路径上有 jackson-databind，@ResponseBody 就能输出 JSON -->
+    <mvc:annotation-driven/>
+
+    <!-- ② 静态资源放行：把 /static/** 交给容器默认 Servlet 处理，
+            否则 js / css / 图片会被 DispatcherServlet 拦下导致 404 -->
+    <mvc:resources mapping="/static/**" location="/static/"/>
+    <mvc:default-servlet-handler/>
+
+    <!-- ③ 全局跨域配置：只对 /api/** 放开，允许各 HTTP 方法与常见请求头 -->
+    <mvc:cors>
+        <mvc:mapping path="/api/**"
+                     allowed-origins="*"
+                     allowed-methods="GET,POST,PUT,DELETE,OPTIONS"
+                     allowed-headers="*"
+                     max-age="3600"/>
+    </mvc:cors>
+
+    <!-- ④ 视图解析器 -->
+    <bean class="org.springframework.web.servlet.view.InternalResourceViewResolver">
+        <property name="prefix" value="/WEB-INF/student/"/>
+        <property name="suffix" value=".jsp"/>
+    </bean>
+
+</beans>
+
+</script>
+<script type="text/plain" id="src-Result.java">
+package com.example.springmvc.common;
+
+/**
+ * 统一响应结果封装
+ *
+ * 前后端分离项目里，接口只返回这一种结构，
+ * 前端只需判断 code 是否 200，再取 data，逻辑统一好维护。
+ *
+ * @param <T> 业务数据类型
+ */
+public class Result<T> {
+
+    private int    code;    // 200 成功，其他为失败
+    private String msg;     // 提示信息
+    private T      data;    // 业务数据
+
+    public Result() {
+    }
+
+    public Result(int code, String msg, T data) {
+        this.code = code;
+        this.msg  = msg;
+        this.data = data;
+    }
+
+    /** 成功并携带数据 */
+    public static <T> Result<T> ok(T data) {
+        return new Result<>(200, "操作成功", data);
+    }
+
+    /** 成功且无数据 */
+    public static <T> Result<T> ok() {
+        return new Result<>(200, "操作成功", null);
+    }
+
+    /** 失败 */
+    public static <T> Result<T> fail(String msg) {
+        return new Result<>(500, msg, null);
+    }
+
+    public int getCode()          { return code; }
+    public void setCode(int code) { this.code = code; }
+
+    public String getMsg()             { return msg; }
+    public void setMsg(String msg)     { this.msg = msg; }
+
+    public T getData()            { return data; }
+    public void setData(T data)   { this.data = data; }
+}
+
+</script>
+<script type="text/plain" id="src-Student.java">
+package com.example.springmvc.entity;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import org.springframework.format.annotation.DateTimeFormat;
+
+import java.time.LocalDate;
+
+/** 学生实体类 */
+public class Student {
+
+    private Integer id;
+    private String  name;
+    private String  gender;
+    private Integer age;
+    private String  major;
+
+    /**
+     * @DateTimeFormat —— 处理"表单参数 -> LocalDate"的转换（Spring 转换服务）
+     * @JsonFormat     —— 处理"LocalDate -> JSON 字符串"的序列化（Jackson）
+     * 两个注解各管一条链路，缺一不可。
+     */
+    @DateTimeFormat(pattern = "yyyy-MM-dd")
+    @JsonFormat(pattern = "yyyy-MM-dd", timezone = "GMT+8")
+    private LocalDate enrollDate;
+
+    public Student() {
+    }
+
+    public Integer getId() { return id; }
+    public void setId(Integer id) { this.id = id; }
+
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public String getGender() { return gender; }
+    public void setGender(String gender) { this.gender = gender; }
+
+    public Integer getAge() { return age; }
+    public void setAge(Integer age) { this.age = age; }
+
+    public String getMajor() { return major; }
+    public void setMajor(String major) { this.major = major; }
+
+    public LocalDate getEnrollDate() { return enrollDate; }
+    public void setEnrollDate(LocalDate enrollDate) { this.enrollDate = enrollDate; }
+}
+
+</script>
+<script type="text/plain" id="src-JdbcUtil.java">
+package com.example.springmvc.util;
+
+import java.io.InputStream;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.Properties;
+
+/** JDBC 工具类 */
+public final class JdbcUtil {
+
+    private static String url;
+    private static String username;
+    private static String password;
+
+    static {
+        try (InputStream in = JdbcUtil.class.getClassLoader()
+                .getResourceAsStream("jdbc.properties")) {
+            Properties prop = new Properties();
+            prop.load(in);
+            Class.forName(prop.getProperty("jdbc.driver"));
+            url      = prop.getProperty("jdbc.url");
+            username = prop.getProperty("jdbc.username");
+            password = prop.getProperty("jdbc.password");
+        } catch (Exception e) {
+            throw new ExceptionInInitializerError("初始化 JdbcUtil 失败：" + e.getMessage());
+        }
+    }
+
+    private JdbcUtil() {
+    }
+
+    public static Connection getConnection() throws SQLException {
+        return DriverManager.getConnection(url, username, password);
+    }
+
+    public static void close(ResultSet rs, Statement st, Connection conn) {
+        if (rs != null)   { try { rs.close(); }   catch (SQLException ignored) { } }
+        if (st != null)   { try { st.close(); }   catch (SQLException ignored) { } }
+        if (conn != null) { try { conn.close(); } catch (SQLException ignored) { } }
+    }
+}
+
+</script>
+<script type="text/plain" id="src-StudentDao.java">
+package com.example.springmvc.dao;
+
+import com.example.springmvc.entity.Student;
+import com.example.springmvc.util.JdbcUtil;
+
+import java.sql.Connection;
+import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+
+/** 学生数据访问对象：完整增删改查 */
+public class StudentDao {
+
+    private static final String COLS = "id, name, gender, age, major, enroll_date";
+
+    /** 查全部 */
+    public List<Student> findAll() {
+        String sql = "SELECT " + COLS + " FROM student ORDER BY id";
+        List<Student> list = new ArrayList<>();
+        try (Connection conn = JdbcUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(mapRow(rs));
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("查询学生列表失败", e);
+        }
+        return list;
+    }
+
+    /** 按主键查一条 */
+    public Student findById(Integer id) {
+        String sql = "SELECT " + COLS + " FROM student WHERE id = ?";
+        try (Connection conn = JdbcUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapRow(rs) : null;
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("查询学生失败，id=" + id, e);
+        }
+    }
+
+    /** 新增，返回自增主键 */
+    public int insert(Student s) {
+        String sql = "INSERT INTO student(name, gender, age, major, enroll_date) VALUES(?,?,?,?,?)";
+        try (Connection conn = JdbcUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, s.getName());
+            ps.setString(2, s.getGender());
+            ps.setInt(3, s.getAge() == null ? 0 : s.getAge());
+            ps.setString(4, s.getMajor());
+            ps.setDate(5, s.getEnrollDate() == null ? null : Date.valueOf(s.getEnrollDate()));
+            int rows = ps.executeUpdate();
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (keys.next()) {
+                    s.setId(keys.getInt(1));
+                }
+            }
+            return rows;
+        } catch (SQLException e) {
+            throw new RuntimeException("新增学生失败", e);
+        }
+    }
+
+    /** 修改 */
+    public int update(Student s) {
+        String sql = "UPDATE student SET name=?, gender=?, age=?, major=?, enroll_date=? WHERE id=?";
+        try (Connection conn = JdbcUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, s.getName());
+            ps.setString(2, s.getGender());
+            ps.setInt(3, s.getAge() == null ? 0 : s.getAge());
+            ps.setString(4, s.getMajor());
+            ps.setDate(5, s.getEnrollDate() == null ? null : Date.valueOf(s.getEnrollDate()));
+            ps.setInt(6, s.getId());
+            return ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("修改学生失败，id=" + s.getId(), e);
+        }
+    }
+
+    /** 删除 */
+    public int deleteById(Integer id) {
+        String sql = "DELETE FROM student WHERE id = ?";
+        try (Connection conn = JdbcUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            return ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("删除学生失败，id=" + id, e);
+        }
+    }
+
+    private Student mapRow(ResultSet rs) throws SQLException {
+        Student s = new Student();
+        s.setId(rs.getInt("id"));
+        s.setName(rs.getString("name"));
+        s.setGender(rs.getString("gender"));
+        s.setAge(rs.getInt("age"));
+        s.setMajor(rs.getString("major"));
+        Date d = rs.getDate("enroll_date");
+        s.setEnrollDate(d == null ? null : d.toLocalDate());
+        return s;
+    }
+}
+
+</script>
+<script type="text/plain" id="src-StudentService.java">
+package com.example.springmvc.service;
+
+import com.example.springmvc.dao.StudentDao;
+import com.example.springmvc.entity.Student;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+/** 学生业务层：被根容器扫描，供两套控制器共用 */
+@Service
+public class StudentService {
+
+    @Autowired
+    private StudentDao studentDao;
+
+    public List<Student> listStudents() {
+        return studentDao.findAll();
+    }
+
+    public Student getStudent(Integer id) {
+        return studentDao.findById(id);
+    }
+
+    public void addStudent(Student s) {
+        studentDao.insert(s);
+    }
+
+    public void updateStudent(Student s) {
+        studentDao.update(s);
+    }
+
+    public void deleteStudent(Integer id) {
+        studentDao.deleteById(id);
+    }
+}
+
+</script>
+<script type="text/plain" id="src-StudentRestController.java">
+package com.example.springmvc.controller;
+
+import com.example.springmvc.common.Result;
+import com.example.springmvc.entity.Student;
+import com.example.springmvc.service.StudentService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/**
+ * RESTful 风格的学生接口
+ *
+ * @RestController = @Controller + @ResponseBody，
+ * 方法返回值会被消息转换器直接写成 JSON，不再走视图解析。
+ *
+ * 资源路径 /api/student，用 HTTP 方法表达动作：
+ * GET    /api/student      查全部
+ * GET    /api/student/{id} 查一个
+ * POST   /api/student      新增
+ * PUT    /api/student/{id} 修改
+ * DELETE /api/student/{id} 删除
+ */
+@RestController
+@RequestMapping("/api/student")
+public class StudentRestController {
+
+    @Autowired
+    private StudentService studentService;
+
+    /** 查全部：GET /api/student */
+    @GetMapping
+    public Result<List<Student>> list() {
+        return Result.ok(studentService.listStudents());
+    }
+
+    /** 查一个：GET /api/student/1 */
+    @GetMapping("/{id}")
+    public Result<Student> get(@PathVariable("id") Integer id) {
+        Student student = studentService.getStudent(id);
+        return student == null ? Result.fail("学生不存在，id=" + id) : Result.ok(student);
+    }
+
+    /** 新增：POST /api/student，请求体是 JSON */
+    @PostMapping
+    public Result<Student> save(@RequestBody Student student) {
+        studentService.addStudent(student);
+        return Result.ok(student);          // 回填自增主键后返回
+    }
+
+    /** 修改：PUT /api/student/1，路径变量覆盖请求体中的 id */
+    @PutMapping("/{id}")
+    public Result<Void> update(@PathVariable("id") Integer id,
+                               @RequestBody Student student) {
+        student.setId(id);
+        studentService.updateStudent(student);
+        return Result.ok();
+    }
+
+    /** 删除：DELETE /api/student/1 */
+    @DeleteMapping("/{id}")
+    public Result<Void> delete(@PathVariable("id") Integer id) {
+        studentService.deleteStudent(id);
+        return Result.ok();
+    }
+}
+
+</script>
+<script type="text/plain" id="src-StudentPageController.java">
+package com.example.springmvc.controller;
+
+import com.example.springmvc.entity.Student;
+import com.example.springmvc.service.StudentService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+/**
+ * 页面控制器：返回逻辑视图名，交给视图解析器渲染 JSP
+ * 与 StudentRestController 形成对比 —— 一个返回视图，一个返回 JSON
+ */
+@Controller
+@RequestMapping("/student")
+public class StudentPageController {
+
+    @Autowired
+    private StudentService studentService;
+
+    /** 学生列表页（服务端渲染，首屏即可看到数据） */
+    @GetMapping("/list")
+    public String listPage(Model model) {
+        model.addAttribute("students", studentService.listStudents());
+        model.addAttribute("title", "学生信息管理系统 · REST 版");
+        return "list";
+    }
+
+    /** 新增页：不带 id */
+    @GetMapping("/add")
+    public String addPage() {
+        return "form";
+    }
+
+    /** 修改页：带 id，回显数据 */
+    @GetMapping("/edit/{id}")
+    public String editPage(@PathVariable("id") Integer id, Model model) {
+        Student student = studentService.getStudent(id);
+        model.addAttribute("student", student);
+        return "form";
+    }
+
+    /** 关键词查询：GET /student/search?kw=张（演示 @RequestParam） */
+    @GetMapping("/search")
+    public String search(@RequestParam(value = "kw", required = false, defaultValue = "") String kw,
+                         Model model) {
+        model.addAttribute("students", studentService.listStudents());
+        model.addAttribute("kw", kw);
+        model.addAttribute("title", "查询结果：" + kw);
+        return "list";
+    }
+}
+
+</script>
+<script type="text/plain" id="src-list.jsp">
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>${title}</title>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/static/style.css">
+</head>
+<body>
+<div class="wrap">
+    <div class="head">
+        <h2>👨‍🎓 ${title}</h2>
+        <div>
+            <a class="btn" href="${pageContext.request.contextPath}/student/add">➕ 新增学生</a>
+            <a class="btn ghost" href="${pageContext.request.contextPath}/logout">退出</a>
+        </div>
+    </div>
+
+    <table id="tb">
+        <thead>
+        <tr>
+            <th>学号</th><th>姓名</th><th>性别</th><th>年龄</th><th>专业</th><th>入学日期</th><th>操作</th>
+        </tr>
+        </thead>
+        <tbody id="tbody">
+        <c:forEach items="${students}" var="s">
+            <tr>
+                <td>${s.id}</td>
+                <td>${s.name}</td>
+                <td>${s.gender}</td>
+                <td>${s.age}</td>
+                <td>${s.major}</td>
+                <td>${s.enrollDate}</td>
+                <td>
+                    <a href="${pageContext.request.contextPath}/student/edit/${s.id}">修改</a>
+                    <a href="javascript:;" onclick="delStudent(${s.id})">删除</a>
+                </td>
+            </tr>
+        </c:forEach>
+        </tbody>
+    </table>
+    <p class="tip-text">点下面的按钮，用 Ajax 调 RESTful 接口重新拉取数据（不刷新页面）：</p>
+    <button class="btn" onclick="loadByAjax()">🔄 Ajax 刷新列表</button>
+</div>
+
+<script>
+    var ctx = '${pageContext.request.contextPath}';
+
+    // GET /api/student  —— 查全部（RESTful：GET 表示查询）
+    function loadByAjax() {
+        fetch(ctx + '/api/student')
+            .then(function (res) { return res.json(); })
+            .then(function (result) {
+                if (result.code !== 200) { alert(result.msg); return; }
+                var rows = result.data.map(function (s) {
+                    return '<tr><td>' + s.id + '</td><td>' + s.name + '</td><td>' + s.gender + '</td>'
+                        + '<td>' + s.age + '</td><td>' + s.major + '</td><td>' + s.enrollDate + '</td>'
+                        + '<td><a href="javascript:;" onclick="delStudent(' + s.id + ')">删除</a></td></tr>';
+                }).join('');
+                document.getElementById('tbody').innerHTML = rows;
+            })
+            .catch(function (err) { alert('请求失败：' + err); });
+    }
+
+    // DELETE /api/student/{id} —— 删除（RESTful：DELETE 表示删除）
+    function delStudent(id) {
+        if (!confirm('确定要删除学号为 ' + id + ' 的学生吗？')) { return; }
+        fetch(ctx + '/api/student/' + id, { method: 'DELETE' })
+            .then(function (res) { return res.json(); })
+            .then(function (result) {
+                alert(result.msg);
+                if (result.code === 200) { location.reload(); }
+            });
+    }
+<\/script>
+</body>
+</html>
+
+</script>
+<script type="text/plain" id="src-form.jsp">
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>${empty student ? '新增学生' : '修改学生'}</title>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/static/style.css">
+</head>
+<body>
+<div class="wrap narrow">
+    <h2>${empty student ? '➕ 新增学生' : '✏️ 修改学生'}</h2>
+
+    <label>姓名</label>
+    <input id="name" value="${student.name}">
+
+    <label>性别</label>
+    <select id="gender">
+        <option value="男" ${student.gender == '男' ? 'selected' : ''}>男</option>
+        <option value="女" ${student.gender == '女' ? 'selected' : ''}>女</option>
+    </select>
+
+    <label>年龄</label>
+    <input id="age" type="number" value="${student.age}">
+
+    <label>专业</label>
+    <input id="major" value="${student.major}">
+
+    <label>入学日期</label>
+    <input id="enrollDate" type="date" value="${student.enrollDate}">
+
+    <div style="margin-top:18px;">
+        <button class="btn" onclick="submitForm()">保存</button>
+        <a class="btn ghost" href="${pageContext.request.contextPath}/student/list">返回</a>
+    </div>
+</div>
+
+<script>
+    var ctx    = '${pageContext.request.contextPath}';
+    var editId = '${student.id}';      // 有值代表修改，空代表新增
+
+    function submitForm() {
+        var data = {
+            name:       document.getElementById('name').value,
+            gender:     document.getElementById('gender').value,
+            age:        parseInt(document.getElementById('age').value || '0', 10),
+            major:      document.getElementById('major').value,
+            enrollDate: document.getElementById('enrollDate').value
+        };
+        var isEdit = editId !== '';
+        // RESTful：新增用 POST /api/student，修改用 PUT /api/student/{id}
+        var url    = isEdit ? ctx + '/api/student/' + editId : ctx + '/api/student';
+        var method = isEdit ? 'PUT' : 'POST';
+
+        fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },   // 告诉服务端请求体是 JSON
+            body: JSON.stringify(data)                          // 对象 -> JSON 字符串
+        })
+            .then(function (res) { return res.json(); })
+            .then(function (result) {
+                alert(result.msg);
+                if (result.code === 200) {
+                    location.href = ctx + '/student/list';
+                }
+            })
+            .catch(function (err) { alert('保存失败：' + err); });
+    }
+<\/script>
+</body>
+</html>
+
+</script>
+<script type="text/plain" id="src-style.css">
+/* 静态资源：放在 webapp/static/ 下，由 mvc:resources 放行 */
+body { font-family:"Microsoft YaHei",sans-serif; background:#f6f8fa; margin:0; padding:28px; color:#1f2328; }
+.wrap { max-width:1000px; margin:0 auto; background:#fff; padding:24px 28px; border-radius:10px;
+        box-shadow:0 4px 18px rgba(0,0,0,.06); }
+.wrap.narrow { max-width:480px; }
+.head { display:flex; justify-content:space-between; align-items:center; }
+h2 { margin:0 0 16px; font-size:19px; }
+.btn { display:inline-block; background:#0969da; color:#fff; padding:7px 14px; border-radius:6px;
+       text-decoration:none; border:0; font-size:13px; cursor:pointer; }
+.btn.ghost { background:#eaeef2; color:#24292f; }
+table { width:100%; border-collapse:collapse; font-size:14px; margin-top:14px; }
+th,td { border:1px solid #d0d7de; padding:9px 10px; text-align:center; }
+th { background:#f6f8fa; }
+td a { color:#0969da; text-decoration:none; margin:0 4px; }
+label { display:block; font-size:13px; color:#57606a; margin:12px 0 4px; }
+input,select { width:100%; box-sizing:border-box; padding:8px 10px;
+               border:1px solid #d0d7de; border-radius:6px; font-size:14px; }
+.tip-text { font-size:12px; color:#57606a; margin:16px 0 8px; }
+
+</script>
+<script type="text/plain" id="src-index.jsp">
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%-- 欢迎页：直接进入学生列表页（本课未启用登录拦截器，可自由访问） --%>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="refresh" content="0;url=student/list">
+    <title>学生信息管理系统</title>
+</head>
+<body>
+    <p>正在进入学生信息管理系统……</p>
+</body>
+</html>
+
+</script>
+
+<!-- 【替换点7】知识点内容区（自动构建） -->
+<script type="text/html" id="kp-jackson-deps">
+<div class="kp-def"><b>JSON 处理依赖（Jackson）</b>：Spring MVC 用 <b>Jackson</b> 完成 Java 对象与 JSON 的互转，需要两个坐标：<code>jackson-databind</code>（核心）与 <code>jackson-datatype-jsr310</code>（Java 8 时间类型支持）。</div>
+<h5>📌 为什么用 / 解决什么问题</h5><p><b>jsr310 常被漏掉</b>：实体里只要有 <code>LocalDate</code> / <code>LocalDateTime</code>，缺了它序列化就会抛 <code>InvalidDefinitionException</code>。</p>
+<h5>🧩 怎么用</h5><p>只要类路径上有 jackson-databind，Spring MVC 启动时会自动装配 <code>MappingJackson2HttpMessageConverter</code>，无需手写配置。</p>
+</script>
+<script type="text/html" id="kp-restful-concepts">
+<div class="kp-def"><b>RESTful 设计风格</b>：REST 把一切数据都看作<b>资源</b>，用 <b>URI 定位资源</b>、用 <b>HTTP 方法表达动作</b>、用 <b>HTTP 状态码 / 统一结构表达结果</b>。</div>
+<h5>📌 为什么用 / 解决什么问题</h5><p>传统写法把动作写进 URL（<code>/student/deleteById?id=1</code>），REST 则把动作交给 HTTP 方法，URL 只描述资源，接口更统一、更易被前端与第三方复用。</p>
+<table class="kpt"><thead><tr>
+<th>动作</th>
+<th>HTTP 方法</th>
+<th>URI 示例</th>
+</tr></thead><tbody>
+<tr><td>查询全部</td><td>GET</td><td>/api/student</td></tr>
+<tr><td>查询单个</td><td>GET</td><td>/api/student/1</td></tr>
+<tr><td>新增</td><td>POST</td><td>/api/student</td></tr>
+<tr><td>修改</td><td>PUT</td><td>/api/student/1</td></tr>
+<tr><td>删除</td><td>DELETE</td><td>/api/student/1</td></tr>
+</tbody></table>
+</script>
+<script type="text/html" id="kp-restcontroller">
+<div class="kp-def"><b>@RestController</b>：<code>@RestController = @Controller + @ResponseBody</code>，标在类上后，该控制器所有方法的返回值都<b>直接写入响应体</b>，不再经过视图解析器。</div>
+<h5>📌 为什么用 / 解决什么问题</h5><p>这是 RESTful 接口的标配：返回 Java 对象，由消息转换器序列化成 JSON 响应给前端。</p>
+<h5>🧩 怎么用</h5><p>注意它与普通 <code>@Controller</code> 的区别：<code>@Controller</code> 返回的是逻辑视图名，需要视图解析器。<b>一个项目里两者可以共存</b>，本课就是页面控制器返回 JSP、REST 控制器返回 JSON。</p>
+</script>
+<script type="text/html" id="kp-shortcut-mapping">
+<div class="kp-def"><b>组合注解 @GetMapping / @PostMapping 等</b>：它们是 <code>@RequestMapping(method = ...)</code> 的缩写：<code>@GetMapping</code>、<code>@PostMapping</code>、<code>@PutMapping</code>、<code>@DeleteMapping</code>、<code>@PatchMapping</code>。</div>
+<h5>🧩 怎么用</h5><p>RESTful 接口一定成对使用：URL 相同、方法不同表示不同动作，比如 <code>@GetMapping("/{id}")</code> 查、<code>@DeleteMapping("/{id}")</code> 删。</p>
+<div class="tip"><b>💡 提示：</b>用组合注解可读性远好于 <code>@RequestMapping(value="/x", method=RequestMethod.GET)</code>，实际项目中优先用它。</div>
+</script>
+<script type="text/html" id="kp-path-variable">
+<div class="kp-def"><b>@PathVariable 路径变量</b>：取出 URL 路径中 <code>{}</code> 占位符的值，绑定到方法参数上，是 RESTful 接口定位"某一个资源"的标准方式。</div>
+<h5>🧩 怎么用</h5><p>写法：<code>@GetMapping("/{id}")</code> 配 <code>public String get(@PathVariable("id") Integer id)</code>；当参数名与占位符同名时可省略括号里的名字。</p>
+<div class="tip"><b>💡 提示：</b>可写多个：<code>/student/{grade}/{id}</code> 配两个 <code>@PathVariable</code>。路径变量默认必填，类型不匹配会抛 400。</div>
+</script>
+<script type="text/html" id="kp-request-param">
+<div class="kp-def"><b>@RequestParam 请求参数</b>：把 <b>查询串 / 表单字段</b>（<code>?kw=张</code> 或表单提交）绑定到方法参数上。</div>
+<h5>🧩 怎么用</h5><p><code>@RequestParam(value="kw", required=false, defaultValue="")</code> 表示 kw 可选，没传就是空字符串。</p>
+<table class="kpt"><thead><tr>
+<th>属性</th>
+<th>作用</th>
+</tr></thead><tbody>
+<tr><td>value / name</td><td>参数名，与前端字段对应</td></tr>
+<tr><td>required</td><td>是否必填，默认 true；为 false 时缺参数不报错</td></tr>
+<tr><td>defaultValue</td><td>缺省值，设置后自动视为非必填</td></tr>
+</tbody></table>
+</script>
+<script type="text/html" id="kp-request-body">
+<div class="kp-def"><b>@RequestBody 请求体绑定</b>：把 <b>请求体</b>（通常是一段 JSON）通过消息转换器反序列化成 Java 对象，是前后端分离项目最常用的取值方式。</div>
+<h5>🧩 怎么用</h5><p>前端 <code>fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(data)})</code>，后端 <code>public Result save(@RequestBody Student student)</code>。</p>
+<div class="warn"><b>⚠️ 易错点：</b>请求头必须是 <code>Content-Type: application/json</code>，否则会报 415（不支持的媒体类型）。一个请求只能有一个 <code>@RequestBody</code>。</div>
+</script>
+<script type="text/html" id="kp-model-attribute">
+<div class="kp-def"><b>实体参数自动封装与 @ModelAttribute</b>：当方法参数是一个<b>普通 Java 对象</b>时，Spring MVC 会自动把同名请求参数逐项 set 进该对象，称为"对象属性自动封装"。</div>
+<h5>🧩 怎么用</h5><p>表单字段 <code>name / gender / age / major / enrollDate</code> 与 Student 的属性同名，写 <code>public String save(Student student)</code> 即可直接拿到封装好的对象。要改存到 Model 里的名字，可在参数上加 <code>@ModelAttribute("stu")</code>。</p>
+</script>
+<script type="text/html" id="kp-date-format">
+<div class="kp-def"><b>日期格式化：@DateTimeFormat 与 @JsonFormat</b>：两条链路要分别处理：<b>表单/参数 → 对象</b>用 Spring 的 <code>@DateTimeFormat</code>；<b>对象 → JSON</b>用 Jackson 的 <code>@JsonFormat</code>。</div>
+<table class="kpt"><thead><tr>
+<th>注解</th>
+<th>所属框架</th>
+<th>作用链路</th>
+</tr></thead><tbody>
+<tr><td>@DateTimeFormat(pattern="yyyy-MM-dd")</td><td>Spring</td><td>请求参数 → LocalDate（反序列化）</td></tr>
+<tr><td>@JsonFormat(pattern="yyyy-MM-dd")</td><td>Jackson</td><td>LocalDate → JSON 字符串（序列化）</td></tr>
+</tbody></table>
+<div class="warn"><b>⚠️ 易错点：</b>只加一个是不够的：只写 @JsonFormat，表单提交的日期字符串转不成 LocalDate；只写 @DateTimeFormat，响应 JSON 里日期会变成数组或长数字。所以实体上两个都要加。</div>
+</script>
+<script type="text/html" id="kp-message-converter">
+<div class="kp-def"><b>消息转换器 HttpMessageConverter</b>：负责在<b>请求体/响应体</b>与 Java 对象之间转换，比如 <code>MappingJackson2HttpMessageConverter</code> 负责 JSON，<code>StringHttpMessageConverter</code> 负责纯文本。</div>
+<h5>📌 为什么用 / 解决什么问题</h5><p><code>@RequestBody</code> 与 <code>@ResponseBody</code> 能自动工作，全靠它；<code>Content-Type</code> 决定选哪个转换器，选不到就报 415。</p>
+<h5>🧩 怎么用</h5><p><code>&lt;mvc:annotation-driven/&gt;</code> 会注册默认转换器；类路径有 Jackson 时自动创建 JSON 转换器，因此本课无需手写转换器配置。</p>
+</script>
+<script type="text/html" id="kp-result-wrapper">
+<div class="kp-def"><b>统一响应结果封装 Result</b>：用一个泛型类固定返回结构：<code>code</code>（状态码）、<code>msg</code>（提示）、<code>data</code>（业务数据），所有接口都返回这一种形状。</div>
+<h5>📌 为什么用 / 解决什么问题</h5><p>前端只需判断 <code>code === 200</code> 再取 <code>data</code>，异常与成功走同一套解析逻辑，避免每个接口各写一套。</p>
+<h5>🧩 怎么用</h5><p>提供静态工厂方法 <code>Result.ok(data)</code> / <code>Result.ok()</code> / <code>Result.fail(msg)</code>，控制器里一行一个返回，代码干净。</p>
+</script>
+<script type="text/html" id="kp-static-resource">
+<div class="kp-def"><b>静态资源放行</b>：<code>&lt;url-pattern&gt;/&lt;/url-pattern&gt;</code> 会把 js、css、图片等静态请求也交给 DispatcherServlet，导致它们 404；需要显式放行。</div>
+<h5>🧩 怎么用</h5><p>两种做法：<code>&lt;mvc:resources mapping="/static/**" location="/static/"/&gt;</code> 把指定目录交给 Spring 处理；<code>&lt;mvc:default-servlet-handler/&gt;</code> 把找不到的请求交回 Tomcat 默认 Servlet。</p>
+<div class="warn"><b>⚠️ 易错点：</b>放行配置必须写在 spring-mvc.xml（子容器）里，写在根容器无效。</div>
+</script>
+<script type="text/html" id="kp-cors">
+<div class="kp-def"><b>跨域 CORS 处理</b>：浏览器同源策略会拦截"协议/域名/端口任一不同"的 Ajax 请求，需要在<b>服务端</b>声明允许跨域。</div>
+<h5>🧩 怎么用</h5><p>局部：在控制器类或方法上加 <code>@CrossOrigin(origins="*")</code>；全局：在 spring-mvc.xml 用 <code>&lt;mvc:cors&gt;&lt;mvc:mapping path="/api/**" allowed-origins="*" allowed-methods="GET,POST,PUT,DELETE"/&gt;&lt;/mvc:cors&gt;</code>。</p>
+<div class="warn"><b>⚠️ 易错点：</b>CORS 是浏览器行为，用 Postman 直接请求不会触发；另外 PUT / DELETE 属于"非简单请求"，会先发一次 OPTIONS 预检，服务端必须放行 OPTIONS。</div>
+</script>
+<script type="text/html" id="kp-model-view">
+<div class="kp-def"><b>数据传视图：Model / ModelAndView / 转发重定向</b>：处理器方法往视图传数据的方式有三种：<code>Model</code> 形参 + <code>addAttribute</code>（最常用）、返回 <code>ModelAndView</code>、以及用 <code>@ModelAttribute</code> 方法预先往模型放数据。</div>
+<table class="kpt"><thead><tr>
+<th>返回值写法</th>
+<th>含义</th>
+</tr></thead><tbody>
+<tr><td>return "list"</td><td>转发到视图（地址栏不变，可带 Model 数据）</td></tr>
+<tr><td>return "redirect:/student/list"</td><td>重定向（地址栏变化，两次请求，Model 数据丢失）</td></tr>
+<tr><td>return "forward:/student/list"</td><td>服务器内部转发</td></tr>
+</tbody></table>
+<div class="warn"><b>⚠️ 易错点：</b>重定向后是<b>新的一次请求</b>，Model 里的数据拿不到；需要跨请求保留的数据要放进 Session 或 Flash 属性。</div>
+</script>
+
+<script>
+/* ============================================================
+   配置：教师模式开关（源码级设置，无 UI 开关）
+   教师使用时改为 true 即可复制代码，默认 false 为学生模式
+   ============================================================ */
+const TEACHER_MODE = false;
+// ========== 【版权与水印开关】 ==========
+//   SHOW_COPYRIGHT = true/false  是否显示页脚版权信息条
+//   SHOW_WATERMARK = true/false  是否显示整页斜向水印
+//   COPYRIGHT_TEXT = "..."       版权文字内容（支持HTML）
+//   WATERMARK_TEXT = "..."       水印文字（建议 10~20 字，会平铺整页）
+const SHOW_COPYRIGHT = true;
+const SHOW_WATERMARK = true;
+const COPYRIGHT_TEXT = '© Java Web 应用开发课程 · Spring MVC 模块 · 交互教学课件';  // 【替换点2】页脚版权文字
+const WATERMARK_TEXT = 'Java Web RESTful';  // 【替换点3】水印文字（建议10~16字，避免重叠）
+
+
+/* ============================================================
+   课程配置
+   ============================================================ */
+const COURSE = {
+  "title": "第3次课 · 请求处理、数据处理与 RESTful",
+  "subtitle": "学生信息管理系统 · @RestController + JSON + RESTful 增删改查",
+  "lesson": "第 3 次课（共 4 次课 × 4 课时 × 40 分钟）",
+  "project": "springmvc-rest-student",
+  "pkg": "com.example.springmvc",
+  "port": 8080,
+  "entry": "student/list",
+  "categories": {
+    "map": {
+      "name": "请求映射",
+      "icon": "🗺️",
+      "color": "#0969da",
+      "bg": "#ddf4ff"
+    },
+    "req": {
+      "name": "参数获取",
+      "icon": "📥",
+      "color": "#8250df",
+      "bg": "#fbefff"
+    },
+    "view": {
+      "name": "数据传视图",
+      "icon": "📤",
+      "color": "#1a7f37",
+      "bg": "#dafbe1"
+    },
+    "json": {
+      "name": "数据处理",
+      "icon": "🔄",
+      "color": "#bc4c00",
+      "bg": "#fff1e5"
+    },
+    "rest": {
+      "name": "RESTful",
+      "icon": "🌐",
+      "color": "#bf3989",
+      "bg": "#fff0f6"
+    },
+    "cfg": {
+      "name": "配置/环境",
+      "icon": "⚙️",
+      "color": "#57606a",
+      "bg": "#eaeef2"
+    }
+  },
+  "KPMETA": {
+    "jackson-deps": {
+      "title": "JSON 依赖（Jackson）",
+      "cat": "cfg"
+    },
+    "restful-concepts": {
+      "title": "RESTful 设计风格",
+      "cat": "rest"
+    },
+    "restcontroller": {
+      "title": "@RestController",
+      "cat": "rest"
+    },
+    "shortcut-mapping": {
+      "title": "组合注解 @GetMapping 等",
+      "cat": "map"
+    },
+    "path-variable": {
+      "title": "@PathVariable 路径变量",
+      "cat": "req"
+    },
+    "request-param": {
+      "title": "@RequestParam 请求参数",
+      "cat": "req"
+    },
+    "request-body": {
+      "title": "@RequestBody 请求体绑定",
+      "cat": "req"
+    },
+    "model-attribute": {
+      "title": "实体自动封装",
+      "cat": "req"
+    },
+    "date-format": {
+      "title": "日期格式化注解",
+      "cat": "req"
+    },
+    "message-converter": {
+      "title": "消息转换器",
+      "cat": "json"
+    },
+    "result-wrapper": {
+      "title": "统一响应结果 Result",
+      "cat": "json"
+    },
+    "static-resource": {
+      "title": "静态资源放行",
+      "cat": "cfg"
+    },
+    "cors": {
+      "title": "跨域 CORS",
+      "cat": "cfg"
+    },
+    "model-view": {
+      "title": "数据传视图",
+      "cat": "view"
+    }
+  },
+  "steps": [
+    {
+      "title": "学习目标",
+      "file": "-",
+      "dur": "",
+      "sub": "请求处理、数据处理与 RESTful · 4 课时达成目标",
+      "tpl": "goal"
+    },
+    {
+      "title": "环境与依赖准备",
+      "file": "pom.xml",
+      "dur": "",
+      "sub": "JDK 17 + Tomcat 10.1.59 + Spring MVC 6.2.18 + Jackson 2.18.3（8 个依赖）",
+      "tpl": "env"
+    },
+    {
+      "title": "项目结构",
+      "file": "springmvc-rest-student",
+      "dur": "",
+      "sub": "页面控制器与 REST 控制器分工 + static 静态资源目录",
+      "tpl": "struct"
+    },
+    {
+      "src": "pom.xml",
+      "title": "pom.xml",
+      "file": "pom.xml",
+      "sub": "新增 jackson-databind + jackson-datatype-jsr310（共 8 个依赖）",
+      "dur": "6分钟",
+      "marks": [
+        {
+          "k": "jackson-deps",
+          "from": "<!-- ⑦ JSON：Jackson 核心",
+          "to": "</dependency>"
+        }
+      ],
+      "kps": [
+        "jackson-deps"
+      ]
+    },
+    {
+      "src": "init.sql",
+      "title": "init.sql",
+      "file": "src/main/resources/init.sql",
+      "sub": "建库建表脚本（沿用，已建过可跳过）",
+      "dur": "3分钟",
+      "marks": [],
+      "kps": []
+    },
+    {
+      "src": "jdbc.properties",
+      "title": "jdbc.properties",
+      "file": "src/main/resources/jdbc.properties",
+      "sub": "数据库连接四要素配置",
+      "dur": "2分钟",
+      "marks": [],
+      "kps": []
+    },
+    {
+      "src": "web.xml",
+      "title": "web.xml",
+      "file": "webapp/WEB-INF/web.xml",
+      "sub": "编码过滤器 + 父子容器 + DispatcherServlet（与上一课一致）",
+      "dur": "8分钟",
+      "marks": [],
+      "kps": []
+    },
+    {
+      "src": "applicationContext.xml",
+      "title": "applicationContext.xml",
+      "file": "src/main/resources/applicationContext.xml",
+      "sub": "根容器配置：只扫描 service 包",
+      "dur": "4分钟",
+      "marks": [],
+      "kps": []
+    },
+    {
+      "src": "spring-mvc.xml",
+      "title": "spring-mvc.xml",
+      "file": "src/main/resources/spring-mvc.xml",
+      "sub": "注解驱动 + 静态资源放行 + 全局跨域 + 视图解析器",
+      "dur": "16分钟",
+      "marks": [
+        {
+          "k": "static-resource",
+          "from": "<!-- ② 静态资源放行",
+          "to": "</mvc:resources>"
+        },
+        {
+          "k": "cors",
+          "from": "<!-- ③ 全局跨域配置",
+          "to": "</mvc:cors>"
+        },
+        {
+          "k": "message-converter",
+          "from": "<!-- ① 注解驱动",
+          "to": "<mvc:annotation-driven/>"
+        }
+      ],
+      "kps": [
+        "message-converter",
+        "static-resource",
+        "cors"
+      ]
+    },
+    {
+      "src": "Result.java",
+      "title": "Result.java",
+      "file": "com/example/springmvc/common/Result.java",
+      "sub": "统一响应结果封装：code + msg + data，三个静态工厂方法",
+      "dur": "10分钟",
+      "marks": [
+        {
+          "k": "result-wrapper",
+          "from": "public class Result<T>",
+          "to": "public static <T> Result<T> fail(String msg)"
+        }
+      ],
+      "kps": [
+        "result-wrapper"
+      ]
+    },
+    {
+      "src": "Student.java",
+      "title": "Student.java",
+      "file": "com/example/springmvc/entity/Student.java",
+      "sub": "实体类：@DateTimeFormat 管表单、@JsonFormat 管 JSON，两条链路各管一段",
+      "dur": "10分钟",
+      "marks": [
+        {
+          "k": "date-format",
+          "from": "@DateTimeFormat(pattern = \"yyyy-MM-dd\")",
+          "to": "private LocalDate enrollDate;"
+        },
+        {
+          "k": "model-attribute",
+          "from": "public class Student",
+          "to": "private String  major;"
+        }
+      ],
+      "kps": [
+        "date-format",
+        "model-attribute"
+      ]
+    },
+    {
+      "src": "JdbcUtil.java",
+      "title": "JdbcUtil.java",
+      "file": "com/example/springmvc/util/JdbcUtil.java",
+      "sub": "JDBC 工具类（直接复用）",
+      "dur": "3分钟",
+      "marks": [],
+      "kps": []
+    },
+    {
+      "src": "StudentDao.java",
+      "title": "StudentDao.java",
+      "file": "com/example/springmvc/dao/StudentDao.java",
+      "sub": "完整增删改查：findAll / findById / insert / update / deleteById",
+      "dur": "14分钟",
+      "marks": [
+        {
+          "k": "model-attribute",
+          "from": "public int insert(Student s)",
+          "to": "ps.setString(1, s.getName());"
+        }
+      ],
+      "kps": [
+        "model-attribute"
+      ]
+    },
+    {
+      "src": "StudentService.java",
+      "title": "StudentService.java",
+      "file": "com/example/springmvc/service/StudentService.java",
+      "sub": "业务层：两套控制器共用同一份业务方法",
+      "dur": "6分钟",
+      "marks": [],
+      "kps": []
+    },
+    {
+      "src": "StudentRestController.java",
+      "title": "StudentRestController.java",
+      "file": "com/example/springmvc/controller/StudentRestController.java",
+      "sub": "RESTful 接口（核心）：@RestController + 组合注解 + @PathVariable + @RequestBody",
+      "dur": "24分钟",
+      "marks": [
+        {
+          "k": "restful-concepts",
+          "from": " * 资源路径 /api/student",
+          "to": " * DELETE /api/student/{id} 删除"
+        },
+        {
+          "k": "restcontroller",
+          "from": "@RestController",
+          "to": "public class StudentRestController"
+        },
+        {
+          "k": "shortcut-mapping",
+          "from": "public Result<List<Student>> list()",
+          "to": "return Result.ok(studentService.listStudents());"
+        },
+        {
+          "k": "path-variable",
+          "from": "@GetMapping(\"/{id}\")",
+          "to": "return student == null ? Result.fail(\"学生不存在，id=\" + id) : Result.ok(student);"
+        },
+        {
+          "k": "request-body",
+          "from": "public Result<Student> save(@RequestBody Student student)",
+          "to": "return Result.ok(student);"
+        }
+      ],
+      "kps": [
+        "restful-concepts",
+        "restcontroller",
+        "shortcut-mapping",
+        "path-variable",
+        "request-body"
+      ]
+    },
+    {
+      "src": "StudentPageController.java",
+      "title": "StudentPageController.java",
+      "file": "com/example/springmvc/controller/StudentPageController.java",
+      "sub": "页面控制器：返回逻辑视图名，与 REST 控制器形成对比；@RequestParam 演示",
+      "dur": "16分钟",
+      "marks": [
+        {
+          "k": "model-view",
+          "from": "public String listPage(Model model)",
+          "to": "return \"list\";"
+        },
+        {
+          "k": "request-param",
+          "from": "public String search(@RequestParam",
+          "to": "return \"list\";"
+        }
+      ],
+      "kps": [
+        "model-view",
+        "request-param"
+      ]
+    },
+    {
+      "src": "list.jsp",
+      "title": "list.jsp",
+      "file": "webapp/WEB-INF/student/list.jsp",
+      "sub": "列表页：JSTL 服务端渲染 + fetch 调 REST 接口（GET 查、DELETE 删）",
+      "dur": "16分钟",
+      "marks": [
+        {
+          "k": "restful-concepts",
+          "from": "function delStudent(id)",
+          "to": ".then(function (res) { return res.json(); })"
+        }
+      ],
+      "kps": [
+        "restful-concepts"
+      ]
+    },
+    {
+      "src": "form.jsp",
+      "title": "form.jsp",
+      "file": "webapp/WEB-INF/student/form.jsp",
+      "sub": "新增 / 修改表单：POST 新增、PUT 修改，Content-Type 必须为 application/json",
+      "dur": "14分钟",
+      "marks": [
+        {
+          "k": "request-body",
+          "from": "var url    = isEdit",
+          "to": "body: JSON.stringify(data)"
+        }
+      ],
+      "kps": [
+        "request-body"
+      ]
+    },
+    {
+      "src": "style.css",
+      "title": "style.css",
+      "file": "webapp/static/style.css",
+      "sub": "静态资源样式表：验证 mvc:resources 放行是否生效",
+      "dur": "4分钟",
+      "marks": [
+        {
+          "k": "static-resource",
+          "from": "/* 静态资源：放在 webapp/static/ 下",
+          "to": ".wrap.narrow { max-width:480px; }"
+        }
+      ],
+      "kps": [
+        "static-resource"
+      ]
+    },
+    {
+      "src": "index.jsp",
+      "title": "index.jsp",
+      "file": "webapp/index.jsp",
+      "sub": "欢迎页：纯 HTML 跳转到学生列表页",
+      "dur": "2分钟",
+      "marks": [],
+      "kps": []
+    },
+    {
+      "title": "课堂验证",
+      "file": "-",
+      "dur": "",
+      "sub": "REST 接口逐条验证 + 参数获取链路 + 日期格式专项",
+      "tpl": "verify"
+    },
+    {
+      "title": "行业标准与最佳实践",
+      "file": "-",
+      "dur": "",
+      "sub": "RESTful 设计规范与 8 个高频错误",
+      "tpl": "std"
+    },
+    {
+      "title": "课程小结",
+      "file": "-",
+      "dur": "",
+      "sub": "请求处理、数据处理、RESTful 三大块回顾",
+      "tpl": "summary"
+    }
+  ]
+};
+
+
+/* ============================================================
+   工具函数
+   ============================================================ */
+const state = { step:0, selKp:null };
+const srcCache = {};
+
+function $(id){return document.getElementById(id);}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+function toast(msg, type){
+  const t = $('toast'); t.textContent = msg; t.className = 'toast show ' + (type||'ok');
+  clearTimeout(t._tm); t._tm = setTimeout(()=>{t.className='toast';},2000);
+}
+
+function getSource(id){
+  if(srcCache[id]) return srcCache[id];
+  const el = document.getElementById(id);
+  let raw = el ? el.textContent : '';
+  // 去除首尾空行
+  raw = raw.replace(/<\\\/script>/g,'<\/script>');
+  raw = raw.replace(/\r/g,'').replace(/^\n+/,'').replace(/\n+$/,'');
+  const lines = raw.split('\n');
+  srcCache[id] = lines;
+  return lines;
+}
+
+function copyText(text, btn){
+  if(!TEACHER_MODE){ toast('🔒 学生模式下禁止复制代码，请手动输入以获得最佳学习效果','err'); return; }
+  navigator.clipboard.writeText(text).then(()=>{
+    toast('✅ 代码已复制到剪贴板','ok');
+    if(btn){ const o=btn.textContent; btn.textContent='✅ 已复制'; setTimeout(()=>btn.textContent=o,1200);}
+  }).catch(()=>{
+    // fallback
+    const ta = document.createElement('textarea'); ta.value=text; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+    toast('✅ 代码已复制','ok');
+  });
+}
+
+/* ============================================================
+   语法高亮（自研，白底GitHub Light风格）
+   ============================================================ */
+function hlJava(s, isDir){
+  const KW = ['abstract','assert','boolean','break','byte','case','catch','char','class','const','continue','default','do','double','else','enum','extends','final','finally','float','for','goto','if','implements','import','instanceof','int','interface','long','native','new','package','private','protected','public','return','short','static','strictfp','super','switch','synchronized','this','throw','throws','transient','try','void','volatile','while',
+             'true','false','null',
+             'String','Integer','Boolean','Double','Float','Long','Object','System','out','println','print','request','response','session','application','pageContext','config','out','page','exception'];
+  let out='',buf='',i=0,inStr=null;
+  const flush=()=>{if(buf){out+='<span class="tok-jspcode">'+esc(buf)+'</span>';buf='';}};
+  const flushKw=()=>{
+    if(!buf){return;}
+    if(/^\d/.test(buf)||/^0x[\da-f]+$/i.test(buf)){out+='<span class="tok-num">'+esc(buf)+'</span>';}
+    else if(KW.indexOf(buf)>=0){out+='<span class="tok-kw">'+esc(buf)+'</span>';}
+    else out+='<span class="tok-jspcode">'+esc(buf)+'</span>';
+    buf='';
+  };
+  while(i<s.length){
+    const c=s[i];
+    if(inStr){
+      buf+=c;
+      if(c===inStr&&s[i-1]!=='\\'){flush();inStr=null;}
+      i++;continue;
+    }
+    if(c==='"'||c==="'"){flushKw();buf+=c;inStr=c;i++;continue;}
+    if(c==='/'&&s[i+1]==='/'){flushKw();const e=s.indexOf('\n',i);out+='<span class="tok-cmt">'+esc(e<0?s.slice(i):s.slice(i,e))+'</span>';if(e<0)return out;i=e;continue;}
+    if(c==='/'&&s[i+1]==='*'){flushKw();const e=s.indexOf('*/',i+2);const end=e<0?s.length:e+2;out+='<span class="tok-cmt">'+esc(s.slice(i,end))+'</span>';i=end;continue;}
+    if(/[A-Za-z_$]/.test(c)){buf+=c;i++;continue;}
+    if(/\d/.test(c)&&(!buf||/[\d.]$/.test(buf))){buf+=c;i++;continue;}
+    if(/[\w.]/.test(c)){buf+=c;i++;continue;}
+    flushKw();
+    if(/\s/.test(c)){buf+=c;flush();i++;continue;}
+    out+='<span class="tok-punc">'+esc(c)+'</span>';i++;
+  }
+  if(inStr){out+='<span class="tok-str">'+esc(buf)+'</span>';}else{flushKw();}
+  return out;
+}
+function renderJsp(m){
+  const open=m.slice(0,3); let rest=m.slice(3,-2); if('@!='.indexOf(m[2])>=0){return '<span class="tok-dir">'+esc(open)+'</span>'+hlJava(rest,open==='<%@')+'<span class="tok-dir">%&gt;</span>';}
+  return '<span class="tok-jsp">'+esc(open)+'</span>'+hlJava(rest,false)+'<span class="tok-jsp">%&gt;</span>';
+}
+function renderTag(t){
+  const m=t.match(/^<\/?([a-zA-Z][\w:-]*)/);if(!m)return esc(t);
+  const rest=t.slice(m[0].length);
+  const re2=/("[^"]*"|'[^']*')|([a-zA-Z_:][\w:.-]*)(\s*=\s*)|(\/?>)|(\s+)|([^\s"'>=/]+)/g;
+  let out2='',last=0,mm;
+  while((mm=re2.exec(rest))){
+    out2+=esc(rest.slice(last,mm.index));
+    if(mm[1])out2+='<span class="tok-str">'+esc(mm[1])+'</span>';
+    else if(mm[2])out2+='<span class="tok-attr">'+esc(mm[2])+'</span><span class="tok-punc">'+esc(mm[3])+'</span>';
+    else if(mm[4])out2+='<span class="tok-punc">'+esc(mm[4])+'</span>';
+    else if(mm[5])out2+=mm[5];
+    else out2+=esc(mm[6]);
+    last=re2.lastIndex;
+  }
+  out2+=esc(rest.slice(last));
+  return '<span class="tok-tag">'+esc(m[0])+'</span>'+out2;
+}
+function tokenizeText(text){
+  let html='',buf='',i=0,pending=null;
+  const flush=()=>{if(buf){html+=esc(buf);buf='';}};
+  while(i<text.length){
+    const c=text[i];
+    if(c==='<'&&text.startsWith('<!--',i)){const e=text.indexOf('-->',i+4);const end=e>=0?e+3:text.length;flush();html+='<span class="tok-cmt">'+esc(text.slice(i,end))+'</span>';i=end;continue;}
+    if(c==='<'&&text.startsWith('<%',i)){
+      const e=text.indexOf('%>',i+2);
+      if(e<0){let open='<%',body=text.slice(i+2);if('@!='.indexOf(body[0])>=0){open='<%'+body[0];body=body.slice(1);}flush();const cls=(open==='<%@')?'tok-dir':'tok-jsp';html+='<span class="'+cls+'">'+esc(open)+'</span>'+hlJava(body,open==='<%@');pending={cls,dir:open==='<%@'};i=text.length;continue;}
+      flush();html+=renderJsp(text.slice(i,e+2));i=e+2;continue;
+    }
+    if(c==='$'&&text[i+1]==='{'){const e=text.indexOf('}',i+2);if(e>=0){flush();html+='<span class="tok-el">'+esc(text.slice(i,e+1))+'</span>';i=e+1;continue;}}
+    if(c==='<'&&(text[i+1]==='/'||/[A-Za-z]/.test(text[i+1]||''))){
+      let j=i+1,q=null;while(j<text.length){const ch=text[j];if(q){if(ch===q)q=null;}else if(ch==='"'||ch==="'"){q=ch;}else if(ch==='>'){break;}j++;}
+      if(j<text.length){flush();html+=renderTag(text.slice(i,j+1));i=j+1;continue;}
+    }
+    if(c==='"'||c==="'"){const e=text.indexOf(c,i+1);if(e>=0){flush();html+='<span class="tok-str">'+esc(text.slice(i,e+1))+'</span>';i=e+1;continue;}}
+    buf+=c;i++;
+  }
+  flush();return{html,pending};
+}
+function commentMask(lines){
+  const mask=new Array(lines.length).fill(false);let inC=false;
+  for(let i=0;i<lines.length;i++){const t=lines[i].trim();if(!inC){if(t.indexOf('<%--')===0){inC=true;mask[i]=true;if(t.indexOf('--%>',4)>=0)inC=false;}}else{mask[i]=true;if(t.slice(-4)==='--%>')inC=false;}}
+  return mask;
+}
+function highlightCode(lines){
+  const mask=commentMask(lines);const res=[];const st={open:false,cls:'tok-jsp',dir:false};
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i];
+    if(mask[i]){res.push('<span class="tok-cmt">'+esc(line)+'</span>');continue;}
+    let seg=line,html='';
+    if(st.open){
+      const e=seg.indexOf('%>');
+      if(e>=0){html+='<span class="'+st.cls+'">'+hlJava(seg.slice(0,e),st.dir)+'</span><span class="'+st.cls+'">%&gt;</span>';seg=seg.slice(e+2);st.open=false;}
+      else{html+='<span class="'+st.cls+'">'+hlJava(seg,st.dir)+'</span>';res.push(html||'&nbsp;');continue;}
+    }
+    const r=tokenizeText(seg);html+=r.html;if(r.pending){st.open=true;st.cls=r.pending.cls;st.dir=r.pending.dir;}
+    res.push(html||'&nbsp;');
+  }
+  return res;
+}
+
+/* ============================================================
+   标记解析
+   ============================================================ */
+function resolveMarks(lines, marks){
+  const out=[];
+  (marks||[]).forEach(m=>{
+    let s=-1;for(let i=0;i<lines.length;i++){if(lines[i].indexOf(m.from)>=0){s=i;break;}}
+    if(s<0)return;let e=s;
+    if(m.to){for(let i=s;i<lines.length;i++){if(lines[i].indexOf(m.to)>=0){e=i;break;}}}
+    e+=(m.plus||0);if(e>lines.length-1)e=lines.length-1;
+    out.push({s,e,k:m.k});
+  });
+  return out;
+}
+
+/* ============================================================
+   步骤索引查找
+   ============================================================ */
+function kpStepIndex(kp){
+  const steps=COURSE.steps;
+  for(let i=0;i<steps.length;i++){if(steps[i].type==='code'&&(steps[i].kps||[]).indexOf(kp)>=0)return i;}
+  return -1;
+}
+function kpList(){
+  const seen=[],out=[];
+  COURSE.steps.forEach(s=>{(s.kps||[]).forEach(k=>{if(seen.indexOf(k)<0){seen.push(k);out.push(k);}});});
+  return out;
+}
+
+/* ============================================================
+   渲染步骤轨道
+   ============================================================ */
+function renderRail(){
+  const rail=$('rail');rail.innerHTML='';
+  COURSE.steps.forEach((s,i)=>{
+    const b=document.createElement('button');
+    b.className='stepchip'+(i===state.step?' active':'')+(i<state.step?' done':'');
+    const isCode=s.type==='code';
+    b.innerHTML='<span class="n">'+(i+1)+'</span>'+s.title;
+    b.onclick=()=>{state.step=i;state.selKp=null;render();window.scrollTo({top:0,behavior:'smooth'});};
+    rail.appendChild(b);
+  });
+  const act=rail.querySelector('.active');if(act&&act.scrollIntoView)act.scrollIntoView({block:'nearest',inline:'center'});
+}
+
+/* ============================================================
+   知识点卡片
+   ============================================================ */
+function kpCard(kp){
+  const meta=COURSE.KPMETA[kp];if(!meta)return '';
+  const cat=COURSE.categories[meta.cat];
+  const tpl=$('kp-'+kp);const inner=tpl?tpl.innerHTML:'<p>（未找到该知识点内容）</p>';
+  // 处理相关知识点跳转
+  const wrap=document.createElement('div');wrap.innerHTML=inner;
+  wrap.querySelectorAll('.kplink').forEach(el=>{
+    el.onclick=()=>{const target=el.dataset.jump;const si=kpStepIndex(target);
+      if(si>=0){state.step=si;state.selKp=target;render();setTimeout(()=>{const chip=document.querySelector('.kchip.on');if(chip)chip.scrollIntoView({block:'center',behavior:'smooth'});},60);}};
+  });
+  return '<div class="kpcard"><div class="kpcard-head" style="background:'+cat.bg+'"><span class="ic">'+cat.icon+'</span><span class="tt">'+meta.title+'</span><span class="cat" style="color:'+cat.color+';background:#fff;border:1px solid '+cat.color+'33">'+cat.name+'</span></div><div class="kpcard-body">'+wrap.innerHTML+'</div></div>';
+}
+
+function renderKpPanel(){
+  const body=$('kpBody');const chips=$('kpChips');
+  const st=COURSE.steps[state.step];
+  const kps=st.kps||[];
+  chips.innerHTML=kps.map(k=>{
+    const meta=COURSE.KPMETA[k],cat=COURSE.categories[meta.cat];
+    return '<button class="kchip'+(state.selKp===k?' on':'')+'" data-kp="'+k+'">'+cat.icon+' '+meta.title+'</button>';
+  }).join('');
+  chips.querySelectorAll('.kchip').forEach(b=>{b.onclick=()=>{state.selKp=b.dataset.kp;renderKpPanel();};});
+  const sel=state.selKp;
+  if(sel&&kps.indexOf(sel)>=0){
+    const idx=kps.indexOf(sel);
+    body.innerHTML=kpCard(sel);body.scrollTop=0;
+    $('kpPrev').disabled=false;$('kpNext').disabled=false;
+    $('kpPrev').dataset.idx=idx;$('kpNext').dataset.idx=idx;
+    document.querySelectorAll('.cl.clickable').forEach(el=>{el.classList.toggle('active',(el.dataset.k||'').split(' ').indexOf(sel)>=0);});
+  }else{
+    body.innerHTML='<div class="kp-empty"><span class="big">👈</span>点击左侧<b>带图标的代码行</b><br>这里就会显示对应的完整知识点<br><br><span style="color:#b8c2cf;font-size:12.5px;">也可以点上方标签直接查看</span></div>';
+    $('kpPrev').disabled=true;$('kpNext').disabled=true;
+    document.querySelectorAll('.cl.clickable').forEach(el=>el.classList.remove('active'));
+  }
+}
+
+/* ============================================================
+   渲染代码步骤
+   ============================================================ */
+function renderCodeStep(s,host){
+  const lines=getSource(s.src);const marks=resolveMarks(lines,s.marks);
+  const lineK=lines.map((_,i)=>marks.filter(m=>i>=m.s&&i<=m.e).map(m=>m.k));
+  const htmls=highlightCode(lines);
+  const catsInStep=[];(s.kps||[]).forEach(k=>{const c=COURSE.KPMETA[k].cat;if(catsInStep.indexOf(c)<0)catsInStep.push(c);});
+  const legend=catsInStep.map(c=>{const cat=COURSE.categories[c];return '<span class="lg" style="border-color:'+cat.color+'33"><b>'+cat.icon+'</b>'+cat.name+'</span>';}).join('')+'<span class="lg" style="border-color:#d9e0ea"><b>▎</b>左侧色条 = 该行含知识点</span>';
+
+  let codeHtml='';
+  htmls.forEach((h,i)=>{
+    const ks=lineK[i];const hasK=ks.length>0;
+    const mainCat=hasK?COURSE.KPMETA[ks[0]].cat:'';
+    const icon=hasK?COURSE.categories[mainCat].icon:'';
+    codeHtml+='<div class="cl'+(hasK?' clickable marked k-'+mainCat:'')+'"'+(hasK?' data-k="'+ks.join(' ')+'" data-line="'+(i+1)+'"':'')+'><span class="ic">'+icon+'</span><span class="ln">'+(i+1)+'</span><code class="src">'+h+'</code></div>';
+  });
+
+  const guideHtml=s.guide?('<div class="guide-box"><h4>🧭 本步操作指引</h4><ol>'+s.guide.map(g=>'<li>'+g+'</li>').join('')+'</ol></div>'):'';
+
+  host.innerHTML=
+    '<div class="card"><div class="step-head"><span class="step-kind code">'+s.kind+'</span><div><h2 class="step-title">'+s.title+'</h2><div class="step-sub">'+s.sub+'</div></div><div class="meta"><span class="pill file">📄 '+s.file+'</span><span class="pill time">⏱ '+s.dur+'</span><span class="pill">🧩 '+(s.kps||[]).length+' 个知识点</span></div></div></div>'+
+    '<div class="workbench"><div class="left-col">'+guideHtml+
+      '<div class="code-panel"><div class="code-head"><div class="filedot"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div><div class="code-file">'+s.file+'<small>'+s.fileNote+'</small></div><div class="codeacts"><button class="mini-btn" id="btnCopy"'+(TEACHER_MODE?'':' disabled')+'>📋 复制代码</button><button class="mini-btn" id="btnClear">✖ 取消选中</button></div></div>'+
+      '<div class="legend">'+legend+'</div><div class="code-body" id="codeBody">'+codeHtml+'</div></div></div>'+
+      '<aside class="kp-panel"><div class="kp-head"><span class="t">📖 知识点解析</span><span class="hint">点左侧代码行 → 看完整讲解</span><div class="kp-nav"><button id="kpPrev" disabled>◀ 上一个</button><button id="kpNext" disabled>下一个 ▶</button></div></div><div class="kp-chips" id="kpChips"></div><div class="kp-body" id="kpBody"></div></aside></div>'+
+      navRow();
+
+  host.querySelectorAll('.cl.clickable').forEach(el=>{
+    el.onclick=()=>{const ks=(el.dataset.k||'').split(' ');state.selKp=ks[0];renderKpPanel();if(el.scrollIntoView)el.scrollIntoView({block:'nearest'});};
+  });
+  $('btnClear').onclick=()=>{state.selKp=null;renderKpPanel();};
+  $('btnCopy').onclick=(e)=>{copyText(lines.join('\n'),e.currentTarget);};
+  $('kpPrev').onclick=()=>{const kps=s.kps||[];let i=kps.indexOf(state.selKp);if(i<0)i=0;state.selKp=kps[(i-1+kps.length)%kps.length];renderKpPanel();};
+  $('kpNext').onclick=()=>{const kps=s.kps||[];let i=kps.indexOf(state.selKp);if(i<0)i=-1;state.selKp=kps[(i+1)%kps.length];renderKpPanel();};
+  bindNav();
+  renderKpPanel();
+}
+
+function navRow(){
+  const i=state.step,total=COURSE.steps.length;
+  return '<div class="navrow"><button id="navPrev"'+(i<=0?' disabled':'')+'>◀ 上一步</button><button id="navNext" class="primary"'+(i>=total-1?' disabled':'')+'>下一步 ▶</button></div>';
+}
+function bindNav(){
+  const pv=$('navPrev'),nx=$('navNext');
+  if(pv)pv.onclick=()=>{if(state.step>0){state.step--;state.selKp=null;render();window.scrollTo({top:0,behavior:'smooth'});}};
+  if(nx)nx.onclick=()=>{if(state.step<COURSE.steps.length-1){state.step++;state.selKp=null;render();window.scrollTo({top:0,behavior:'smooth'});}};
+}
+
+/* ============================================================
+   渲染信息步骤
+   ============================================================ */
+function renderInfoStep(s,host){
+  const tpl=$(s.tpl);const inner=tpl?tpl.innerHTML:'<p>内容缺失</p>';
+  host.innerHTML='<div class="card"><div class="step-head"><span class="step-kind '+(s.kind==='环境准备'?'env':s.kind==='行业标准'?'std':'')+'">'+s.kind+'</span><div><h2 class="step-title">'+s.title+'</h2><div class="step-sub">'+s.sub+'</div></div></div><div class="info-section">'+inner+'</div></div>'+navRow();
+  bindNav();
+  if(s.sumGrid){
+    const grid=document.getElementById(s.sumGrid);
+    if(grid){
+      const wrap=grid.previousElementSibling;
+      if(wrap){const h=wrap.querySelector('h4');if(h)h.textContent='📚 本课知识点全景（共 '+kpList().length+' 个，点击卡片可跳回对应代码位置）';}
+      grid.innerHTML=kpList().map(k=>{
+        const meta=COURSE.KPMETA[k],cat=COURSE.categories[meta.cat];
+        return '<div class="kitem" data-kp="'+k+'"><span class="ic">'+cat.icon+'</span><div><div class="kt">'+meta.title+'</div><div class="kc">'+cat.name+' ｜ 位于步骤 '+(kpStepIndex(k)+1)+'</div></div></div>';
+      }).join('');
+      grid.querySelectorAll('.kitem').forEach(el=>{el.onclick=()=>{const kp=el.dataset.kp;const si=kpStepIndex(kp);if(si<0)return;state.step=si;state.selKp=kp;render();setTimeout(()=>{const chip=document.querySelector('.kchip.on');if(chip)chip.scrollIntoView({block:'center',behavior:'smooth'});},60);};});
+    }
+  }
+}
+
+/* ============================================================
+   主渲染
+   ============================================================ */
+function render(){
+  renderRail();
+  const stage=$('stage');
+  const s=COURSE.steps[state.step];
+  if(s.type==='code')renderCodeStep(s,stage);else renderInfoStep(s,stage);
+  // 更新教师模式显示
+  $('tmode').textContent=TEACHER_MODE?'✅ 教师模式：开启':'🛡️ 教师模式：关闭';
+  $('tmode').className='tmode'+(TEACHER_MODE?' on':'');
+  document.body.classList.toggle('student-mode',!TEACHER_MODE);
+}
+
+/* ============================================================
+   学生模式复制拦截
+   ============================================================ */
+document.addEventListener('contextmenu',e=>{if(!TEACHER_MODE){e.preventDefault();toast('🔒 学生模式下禁止右键菜单','warn');}});
+document.addEventListener('dragstart',e=>{if(!TEACHER_MODE)e.preventDefault();});
+document.addEventListener('copy',e=>{if(!TEACHER_MODE){e.preventDefault();toast('🔒 学生模式下禁止复制代码，请手动输入以获得最佳学习效果','err');}});
+document.addEventListener('cut',e=>{if(!TEACHER_MODE)e.preventDefault();});
+document.addEventListener('keydown',e=>{
+  if(TEACHER_MODE)return;
+  const k=e.key.toLowerCase();
+  if((e.ctrlKey||e.metaKey)&&(k==='c'||k==='a'||k==='s'||k==='p'||k==='u')){e.preventDefault();toast('🔒 学生模式下该快捷键已禁用','warn');}
+  if(k==='f12'||(e.ctrlKey&&e.shiftKey&&(k==='i'||k==='j'||k==='c'))){e.preventDefault();toast('🔒 学生模式下禁止打开开发者工具','warn');}
+});
+document.addEventListener('mouseup',()=>{if(!TEACHER_MODE)window.getSelection().removeAllRanges();});
+if(!TEACHER_MODE&&navigator.clipboard){
+  navigator.clipboard.writeText=()=>Promise.reject('student mode');
+}
+
+
+/* ============ 构建注入：兼容补丁 ============ */
+(function(){
+  // 兼容数组三元组 marks [startLine, endLine, kpId] (1-based)
+  var _origResolve = resolveMarks;
+  resolveMarks = function(lines, marks){
+    var arr=[];
+    (marks||[]).forEach(function(m){
+      if(Array.isArray(m)&&m.length>=3){
+        var s=m[0]-1,e=m[1]-1,k=m[2];
+        if(s<0)s=0; if(e>=lines.length)e=lines.length-1;
+        arr.push({s:s,e:e,k:k});
+      } else {
+        var s=-1; for(var i=0;i<lines.length;i++){if(lines[i].indexOf(m.from)>=0){s=i;break;}}
+        if(s<0)return; var e=s;
+        if(m.to){for(var i=s;i<lines.length;i++){if(lines[i].indexOf(m.to)>=0){e=i;break;}}}
+        e+=(m.plus||0); if(e>lines.length-1)e=lines.length-1;
+        arr.push({s:s,e:e,k:m.k});
+      }
+    });
+    return arr;
+  };
+})();
+
+// 补齐步骤字段
+(function(){
+  var FTM={'.xml':'配置文件','.jsp':'JSP 页面','.java':'Java 类','.sql':'SQL 脚本','.properties':'配置文件','.html':'HTML 页面'};
+  var KM={'tpl-goal':'学习目标','tpl-env':'环境准备','tpl-struct':'项目结构','tpl-verify':'效果验证','tpl-std':'编码规范','tpl-summary':'课时小结'};
+  COURSE.steps.forEach(function(s){
+    var isCode=!!s.src;
+    if(!s.type)s.type=isCode?'code':'info';
+    if(isCode){
+      s.kind='代码实操';
+      if(!s.fileNote){var d=s.file.lastIndexOf('.');s.fileNote=d>=0?(FTM[s.file.substring(d)]||'文件'):'';}
+      if(s.src&&s.src.indexOf('src-')!==0)s.src='src-'+s.src;
+      if(!s.sub)s.sub=''; if(!s.dur)s.dur='';
+    }else{
+      if(s.tpl&&s.tpl.indexOf('tpl-')!==0)s.tpl='tpl-'+s.tpl;
+      if(KM[s.tpl])s.kind=KM[s.tpl];
+      if(s.tpl==='tpl-summary')s.sumGrid='sumGrid2';
+    }
+  });
+})();
+
+
+/* ============ 信息步骤模板 ============ */
+</script>
+<script type="text/html" id="tpl-goal">
+
+<h3>🎯 总目标</h3>
+<p>完成 <b>学生信息管理系统（springmvc-rest-student）</b>项目：把学生模块升级为 <b>RESTful 接口 + Ajax 页面</b>，掌握<b>请求映射与参数获取</b>、<b>数据传视图</b>、<b>JSON 数据处理</b>与<b>跨域</b>四大能力。</p>
+
+<h3>📌 目标概述</h3>
+<div class="kpi-row">
+  <div class="kpi"><div class="v">4×40 分钟</div><div class="l">共 160 分钟</div></div>
+  <div class="kpi"><div class="v">17 个</div><div class="l">工程文件</div></div>
+  <div class="kpi"><div class="v">8 个</div><div class="l">Maven 依赖</div></div>
+  <div class="kpi"><div class="v">14 个</div><div class="l">核心知识点</div></div>
+</div>
+<ul>
+  <li>掌握<b>请求映射</b>：<code>@RequestMapping</code>、组合注解、路径变量、Ant 风格与参数限定；</li>
+  <li>掌握<b>参数获取</b>：<code>@RequestParam</code>、<code>@PathVariable</code>、<code>@RequestBody</code>、实体自动封装与日期转换；</li>
+  <li>掌握<b>数据传视图</b>：Model、ModelAndView、转发与重定向的区别；</li>
+  <li>掌握<b>数据处理</b>：Jackson 消息转换器、<code>@ResponseBody</code>、<code>@RestController</code>、统一响应结果封装；</li>
+  <li>能设计并实现一套 <b>RESTful 学生接口</b>（GET/POST/PUT/DELETE 对应查增改删），并用 Ajax 调用；</li>
+  <li>了解<b>静态资源放行</b>与<b>跨域 CORS</b> 的配置方法。</li>
+</ul>
+
+<h3>🖥️ 最终预览效果</h3>
+<p><b>① 学生列表页：服务端渲染 + Ajax 刷新，删除走 DELETE 接口</b></p>
+<div class="browser-mock">
+  <div class="browser-bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i>
+  <div class="browser-url">http://localhost:8080/springmvc-rest-student/student/list</div></div>
+  <div class="browser-body">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div style="font-size:16px;font-weight:700;color:#24292f;">👨‍🎓 学生信息管理系统 · REST 版</div>
+      <div><span style="background:#0969da;color:#fff;padding:5px 10px;border-radius:5px;font-size:12px;">➕ 新增学生</span></div>
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:13px;">
+      <tr style="background:#f6f8fa;">
+        <th style="border:1px solid #d0d7de;padding:6px;">学号</th>
+        <th style="border:1px solid #d0d7de;padding:6px;">姓名</th>
+        <th style="border:1px solid #d0d7de;padding:6px;">专业</th>
+        <th style="border:1px solid #d0d7de;padding:6px;">入学日期</th>
+        <th style="border:1px solid #d0d7de;padding:6px;">操作</th>
+      </tr>
+      <tr>
+        <td style="border:1px solid #d0d7de;padding:6px;text-align:center;">1</td>
+        <td style="border:1px solid #d0d7de;padding:6px;text-align:center;">张三</td>
+        <td style="border:1px solid #d0d7de;padding:6px;text-align:center;">计算机科学与技术</td>
+        <td style="border:1px solid #d0d7de;padding:6px;text-align:center;">2024-09-01</td>
+        <td style="border:1px solid #d0d7de;padding:6px;text-align:center;color:#0969da;">修改 / 删除</td>
+      </tr>
+    </table>
+  </div>
+</div>
+<p style="margin-top:20px;"><b>② 浏览器直接访问 REST 接口，返回统一结构的 JSON</b></p>
+<div class="browser-mock">
+  <div class="browser-bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i>
+  <div class="browser-url">http://localhost:8080/springmvc-rest-student/api/student/1</div></div>
+  <div class="browser-body">
+<pre style="margin:0;font-size:12.5px;line-height:1.7;color:#24292f;">{
+  "code": 200,
+  "msg": "操作成功",
+  "data": {
+    "id": 1,
+    "name": "张三",
+    "gender": "男",
+    "age": 20,
+    "major": "计算机科学与技术",
+    "enrollDate": "2024-09-01"
+  }
+}</pre>
+  </div>
+</div>
+
+<h3>✅ 验收清单</h3>
+<ul>
+<li>🔲 访问 <code>/student/list</code> 首屏直接显示学生表格；</li>
+<li>🔲 点"新增学生"填写表单保存成功，列表出现新纪录（POST + @RequestBody）；</li>
+<li>🔲 点"修改"能回显数据并保存成功（PUT + @PathVariable）；</li>
+<li>🔲 点"删除"确认后记录消失（DELETE）；</li>
+<li>🔲 浏览器访问 <code>/api/student</code> 返回 <code>{"code":200,...}</code> 的 JSON；</li>
+<li>🔲 入学日期在 JSON 里是 <code>"2024-09-01"</code> 而不是数组或长数字；</li>
+<li>🔲 页面样式正常加载（静态资源放行生效，F12 无 404）；</li>
+<li>🔲 用 Postman / 浏览器跨端口请求 <code>/api/**</code> 不被 CORS 拦截。</li>
+</ul>
+
+</script>
+<script type="text/html" id="tpl-env">
+
+<h3>🧰 环境准备概要</h3>
+<p>本课在上一课基础上<b>新增两个 Jackson 依赖</b>，其余环境不变；同时新增一处<b>静态资源目录</b> <code>webapp/static/</code>。</p>
+
+<h3>🛠️ 开发环境要求</h3>
+<table class="envt">
+<tr><th>组件</th><th>版本</th><th>说明</th></tr>
+<tr><td>JDK</td><td><b>17 LTS</b></td><td>Spring 6.x 基线要求</td></tr>
+<tr><td>IDE</td><td><b>IntelliJ IDEA 2024.1</b></td><td>Ultimate / Community 均可</td></tr>
+<tr><td>Tomcat</td><td><b>10.1.59</b></td><td>Jakarta EE 10，包名 jakarta.*</td></tr>
+<tr><td>Maven</td><td><b>3.9+</b></td><td>IDEA 内置即可</td></tr>
+<tr><td>MySQL</td><td><b>8.0.x</b></td><td>沿用 student_db</td></tr>
+<tr><td>Spring MVC</td><td><b>6.2.18</b></td><td>spring-webmvc</td></tr>
+<tr><td>Jackson</td><td><b>2.18.3</b></td><td>jackson-databind + jackson-datatype-jsr310</td></tr>
+</table>
+
+<h3>📦 本次新增的 Maven 依赖（共 8 个坐标）</h3>
+<pre class="kpcode"><span class="c-cmt">&lt;!-- ⑦ JSON：Jackson 核心，负责对象 ↔ JSON --&gt;</span>
+<span class="c-tag">&lt;dependency&gt;</span>
+  <span class="c-tag">&lt;groupId&gt;</span>com.fasterxml.jackson.core<span class="c-tag">&lt;/groupId&gt;</span>
+  <span class="c-tag">&lt;artifactId&gt;</span>jackson-databind<span class="c-tag">&lt;/artifactId&gt;</span>
+  <span class="c-tag">&lt;version&gt;</span>2.18.3<span class="c-tag">&lt;/version&gt;</span>
+<span class="c-tag">&lt;/dependency&gt;</span>
+
+<span class="c-cmt">&lt;!-- ⑧ Java 8 时间类型支持：LocalDate 必备，漏掉会序列化报错 --&gt;</span>
+<span class="c-tag">&lt;dependency&gt;</span>
+  <span class="c-tag">&lt;groupId&gt;</span>com.fasterxml.jackson.datatype<span class="c-tag">&lt;/groupId&gt;</span>
+  <span class="c-tag">&lt;artifactId&gt;</span>jackson-datatype-jsr310<span class="c-tag">&lt;/artifactId&gt;</span>
+  <span class="c-tag">&lt;version&gt;</span>2.18.3<span class="c-tag">&lt;/version&gt;</span>
+<span class="c-tag">&lt;/dependency&gt;</span></pre>
+
+<div class="warn"><b>⚠️ 三个高频报错与对策：</b>
+<ul>
+<li>报 <code>InvalidDefinitionException: Java 8 date/time type LocalDate not supported</code> → 缺 <code>jackson-datatype-jsr310</code>；</li>
+<li>报 <code>415 Unsupported Media Type</code> → 前端没带 <code>Content-Type: application/json</code>；</li>
+<li>页面上 css / js 报 404 → spring-mvc.xml 里没配静态资源放行。</li>
+</ul></div>
+
+</script>
+<script type="text/html" id="tpl-struct">
+
+<h2 style="margin:0 0 12px;color:#0969da;">📁 学生信息管理系统（springmvc-rest-student）项目结构</h2>
+<p style="line-height:1.8;color:#57606a;margin:0 0 14px;">新增 <b>common</b>（统一响应结果）包与 <b>webapp/static</b>（静态资源）目录；控制器拆成"页面控制器"与"REST 控制器"两个，形成鲜明对比。</p>
+
+<div class="tree">
+<span class="dir">springmvc-rest-student/</span>
+├── <span class="file">pom.xml</span>                             <span class="note"># Maven 依赖（8 个）</span>
+└── <span class="dir">src/main/</span>
+    ├── <span class="dir">java/com/example/springmvc/</span>
+    │   ├── <span class="dir">entity/</span>
+    │   │   └── <span class="file">Student.java</span>                <span class="note"># 实体 + 两个日期注解</span>
+    │   ├── <span class="dir">common/</span>
+    │   │   └── <span class="file">Result.java</span>                 <span class="note"># 统一响应结果封装</span>
+    │   ├── <span class="dir">util/</span>
+    │   │   └── <span class="file">JdbcUtil.java</span>               <span class="note"># JDBC 工具类</span>
+    │   ├── <span class="dir">dao/</span>
+    │   │   └── <span class="file">StudentDao.java</span>              <span class="note"># 完整增删改查</span>
+    │   ├── <span class="dir">service/</span>
+    │   │   └── <span class="file">StudentService.java</span>          <span class="note"># 业务层</span>
+    │   └── <span class="dir">controller/</span>
+    │       ├── <span class="file">StudentRestController.java</span>  <span class="note"># @RestController：返回 JSON</span>
+    │       └── <span class="file">StudentPageController.java</span>  <span class="note"># @Controller：返回 JSP 视图</span>
+    ├── <span class="dir">resources/</span>
+    │   ├── <span class="file">applicationContext.xml</span>           <span class="note"># 根容器</span>
+    │   ├── <span class="file">spring-mvc.xml</span>                  <span class="note"># 注解驱动 + 静态资源 + 跨域 + 视图解析器</span>
+    │   ├── <span class="file">jdbc.properties</span>                  <span class="note"># 数据库连接四要素</span>
+    │   └── <span class="file">init.sql</span>                         <span class="note"># 建库建表脚本</span>
+    └── <span class="dir">webapp/</span>
+        ├── <span class="file">index.jsp</span>                          <span class="note"># 欢迎页</span>
+        ├── <span class="dir">static/</span>
+        │   └── <span class="file">style.css</span>                    <span class="note"># 静态资源（由 mvc:resources 放行）</span>
+        └── <span class="dir">WEB-INF/</span>
+            ├── <span class="file">web.xml</span>                      <span class="note"># 编码过滤器 + 父子容器 + DispatcherServlet</span>
+            └── <span class="dir">student/</span>
+                ├── <span class="file">list.jsp</span>                 <span class="note"># 列表页（服务端渲染 + Ajax）</span>
+                └── <span class="file">form.jsp</span>                 <span class="note"># 新增 / 修改表单页</span>
+</div>
+
+<h3 style="color:#0969da;margin-top:20px;">🔀 两个控制器的分工</h3>
+<table class="envt">
+<tr><th>控制器</th><th>注解</th><th>返回值</th><th>典型路径</th></tr>
+<tr><td>StudentPageController</td><td><code>@Controller</code></td><td>逻辑视图名（JSP）</td><td><code>/student/list</code>、<code>/student/add</code></td></tr>
+<tr><td>StudentRestController</td><td><code>@RestController</code></td><td>JSON（Result 封装）</td><td><code>/api/student</code>、<code>/api/student/1</code></td></tr>
+</table>
+<div class="tip"><b>💡 记忆法：</b>路径以 <code>/api/</code> 开头 = 面向程序（返回 JSON）；<code>/student/</code> 开头 = 面向人（返回页面）。</div>
+
+<h3 style="color:#0969da;margin-top:20px;">⚠️ 注意事项</h3>
+<ul>
+<li>静态资源要放 <code>webapp/static/</code> 并且与 <code>&lt;mvc:resources location&gt;</code> 的路径一致；</li>
+<li>页面里引用静态资源时前面要拼 <code>${pageContext.request.contextPath}</code>，否则部署到子路径下会 404；</li>
+<li>Ajax 请求要显式设置 <code>Content-Type: application/json</code>，否则后端 <code>@RequestBody</code> 收不到数据。</li>
+</ul>
+
+</script>
+<script type="text/html" id="tpl-verify">
+
+<h3>🧪 效果验证与测试用例</h3>
+
+<h4>① 接口逐一验证（浏览器 / Postman）</h4>
+<table class="envt">
+<tr><th>方法</th><th>URL</th><th>请求体</th><th>预期</th></tr>
+<tr><td>GET</td><td><code>/api/student</code></td><td>无</td><td>data 为 3 条学生数组</td></tr>
+<tr><td>GET</td><td><code>/api/student/1</code></td><td>无</td><td>data 为张三对象，enrollDate 为 "2024-09-01"</td></tr>
+<tr><td>GET</td><td><code>/api/student/999</code></td><td>无</td><td>code=500，msg 提示"学生不存在"</td></tr>
+<tr><td>POST</td><td><code>/api/student</code></td><td>学生 JSON</td><td>code=200，data 里带自增 id</td></tr>
+<tr><td>PUT</td><td><code>/api/student/1</code></td><td>学生 JSON</td><td>code=200，数据库该行被更新</td></tr>
+<tr><td>DELETE</td><td><code>/api/student/3</code></td><td>无</td><td>code=200，再查列表少一条</td></tr>
+</table>
+
+<h4>② 参数获取链路验证</h4>
+<table class="envt">
+<tr><th>场景</th><th>请求</th><th>验证的注解</th></tr>
+<tr><td>路径变量</td><td><code>/student/edit/2</code></td><td><code>@PathVariable</code> 取出 id=2 并回显</td></tr>
+<tr><td>查询参数缺省</td><td><code>/student/search</code>（不带 kw）</td><td><code>@RequestParam(defaultValue="")</code> 不报错</td></tr>
+<tr><td>查询参数带值</td><td><code>/student/search?kw=张</code></td><td>页面能显示 kw=张</td></tr>
+<tr><td>JSON 请求体</td><td>POST <code>/api/student</code></td><td><code>@RequestBody</code> 反序列化成功</td></tr>
+<tr><td>日期转换</td><td>表单提交 <code>2024-09-01</code></td><td><code>@DateTimeFormat</code> 转成 LocalDate 入库</td></tr>
+</table>
+
+<h4>③ 日期格式专项验证（最容易出错）</h4>
+<pre class="kpcode">// 期望的 JSON 输出
+"enrollDate": "2024-09-01"
+
+// 若漏了 jackson-datatype-jsr310，直接抛异常：
+com.fasterxml.jackson.databind.exc.InvalidDefinitionException:
+  Java 8 date/time type `java.time.LocalDate` not supported by default
+
+// 若漏了 @JsonFormat，输出会变成数组：
+"enrollDate": [2024, 9, 1]</pre>
+
+<h4>④ 静态资源与跨域验证</h4>
+<ul>
+<li>列表页样式正常 → 说明 <code>&lt;mvc:resources&gt;</code> 放行成功；F12 里 style.css 状态码 200；</li>
+<li>把 <code>&lt;mvc:resources&gt;</code> 注释掉再刷新，css 变 404 → 反证它确实在起作用；</li>
+<li>Postman 请求 <code>/api/student</code> 看响应头是否带 <code>Access-Control-Allow-Origin</code>（带 <code>Origin</code> 头时才返回）。</li>
+</ul>
+
+<h4>⑤ 常见失败现象速查</h4>
+<ul>
+<li>POST / PUT 报 415 → 缺 <code>Content-Type: application/json</code>；</li>
+<li>DELETE 报 405 → 前端 method 拼错，或后端写成了 <code>@GetMapping</code>；</li>
+<li>访问接口返回 404 → 路径大小写不符，或类上 <code>@RequestMapping("/api/student")</code> 少写了一段。</li>
+</ul>
+
+</script>
+<script type="text/html" id="tpl-std">
+
+<h3>📐 编码规范与易错点</h3>
+
+<h4>一、RESTful 接口设计规范</h4>
+<table class="envt">
+<tr><th>规范项</th><th>正确做法</th><th>错误做法</th></tr>
+<tr><td>资源命名</td><td>名词复数：<code>/api/students</code> 或 <code>/api/student</code></td><td>动词式：<code>/api/getStudentList</code></td></tr>
+<tr><td>动作表达</td><td>交给 HTTP 方法（GET/POST/PUT/DELETE）</td><td>写在 URL 里：<code>/api/student/delete?id=1</code></td></tr>
+<tr><td>返回结构</td><td>统一 Result 封装，code + msg + data</td><td>各接口返回结构五花八门</td></tr>
+<tr><td>层级</td><td>资源从属用路径体现：<code>/api/class/1/students</code></td><td>用查询参数硬凑：<code>/api/student?classId=1</code></td></tr>
+<tr><td>方法幂等</td><td>GET 只查不改；PUT 幂等更新</td><td>用 GET 做删除（爬虫会误删数据）</td></tr>
+</table>
+
+<h4>二、8 个高频错误（课堂统计 Top 8）</h4>
+<div class="err-list">
+<div class="err-item">
+<span class="err-no">1</span>
+<div><b>漏引 jackson-datatype-jsr310</b><br>
+<span class="err-why">原因：实体含 LocalDate，Jackson 不认识 java.time 类型，序列化抛 InvalidDefinitionException。</span><br>
+<span class="err-fix">✅ 修复：补上该依赖；或把字段改成 String / java.util.Date。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">2</span>
+<div><b>Ajax 请求报 415</b><br>
+<span class="err-why">原因：fetch 没写 <code>headers: {'Content-Type': 'application/json'}</code>，实际按表单编码发送。</span><br>
+<span class="err-fix">✅ 修复：显式设置 Content-Type，并用 JSON.stringify(body)。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">3</span>
+<div><b>@RestController 里返回视图名变成字符串</b><br>
+<span class="err-why">原因：@RestController 会把 "list" 当数据直接写回响应体，不会走视图解析。</span><br>
+<span class="err-fix">✅ 修复：页面跳转用 @Controller；只对个别方法返回 JSON 可加 @ResponseBody。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">4</span>
+<div><b>@RequestBody 为空对象</b><br>
+<span class="err-why">原因：前端字段名与实体属性名不一致（如前端传 user_name，实体是 name）。</span><br>
+<span class="err-fix">✅ 修复：字段名一一对齐；不一致时用 @JsonProperty("user_name") 指定。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">5</span>
+<div><b>日期输出成数组 [2024,9,1]</b><br>
+<span class="err-why">原因：只注册了 JavaTimeModule，没指定格式，Jackson 按默认方式输出。</span><br>
+<span class="err-fix">✅ 修复：字段上加 <code>@JsonFormat(pattern="yyyy-MM-dd")</code>。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">6</span>
+<div><b>表单日期提交报 400</b><br>
+<span class="err-why">原因：String→LocalDate 没有转换规则，只加了 @JsonFormat（它管的是 JSON 不是表单）。</span><br>
+<span class="err-fix">✅ 修复：再加 <code>@DateTimeFormat(pattern="yyyy-MM-dd")</code>。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">7</span>
+<div><b>静态资源 404</b><br>
+<span class="err-why">原因：<code>&lt;url-pattern&gt;/&lt;/url-pattern&gt;</code> 把 css/js 请求也交给了 DispatcherServlet。</span><br>
+<span class="err-fix">✅ 修复：加 <code>&lt;mvc:resources&gt;</code> 或 <code>&lt;mvc:default-servlet-handler/&gt;</code>。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">8</span>
+<div><b>跨域请求被浏览器拦截</b><br>
+<span class="err-why">原因：前后端不同端口（如 5173 → 8080），服务端未声明 Access-Control-Allow-Origin。</span><br>
+<span class="err-fix">✅ 修复：加 <code>@CrossOrigin</code> 或全局 <code>&lt;mvc:cors&gt;</code>；生产环境不要用 <code>*</code>，应写具体域名。</span></div>
+</div>
+</div>
+
+</script>
+<script type="text/html" id="tpl-summary">
+
+<h3>📚 知识点全景地图</h3>
+<p style="margin-bottom:12px;">本次课按代码出现顺序，共涉及 <b>14</b> 个知识点。点击任一卡片可直接跳转到对应代码行查看讲解：</p>
+<div class="sumgrid" id="sumGrid3"></div>
+
+<h3 style="margin-top:34px;">🧠 详细分类总结</h3>
+
+<div class="summary-grid">
+<div class="sum-card">
+<h4>🗺️ 请求映射</h4>
+<ul>
+<li><b>起点</b>：<code>@RequestMapping</code> 类级路径 + 方法级路径；</li>
+<li><b>组合注解</b>：<code>@GetMapping</code> / <code>@PostMapping</code> / <code>@PutMapping</code> / <code>@DeleteMapping</code>；</li>
+<li><b>REST 思路</b>：同一 URL 配不同方法表示不同动作。</li>
+</ul>
+</div>
+
+<div class="sum-card">
+<h4>📥 参数获取</h4>
+<ul>
+<li><b>@PathVariable</b>：取 URL 路径占位符，定位单个资源；</li>
+<li><b>@RequestParam</b>：取查询串 / 表单字段，可设 required 与 defaultValue；</li>
+<li><b>@RequestBody</b>：取 JSON 请求体，反序列化成对象；</li>
+<li><b>实体自动封装</b>：方法参数写实体类，同名参数自动 set 进去；</li>
+<li><b>日期转换</b>：表单用 @DateTimeFormat，JSON 用 @JsonFormat。</li>
+</ul>
+</div>
+
+<div class="sum-card">
+<h4>📤 数据传视图</h4>
+<ul>
+<li><b>Model</b>：<code>addAttribute</code> 放数据，JSP 用 <code>${}</code> 取；</li>
+<li><b>ModelAndView</b>：数据与视图名一次性返回；</li>
+<li><b>转发 vs 重定向</b>：forward 地址不变、redirect 地址变化且 Model 数据丢失。</li>
+</ul>
+</div>
+
+<div class="sum-card">
+<h4>🔄 数据处理</h4>
+<ul>
+<li><b>消息转换器</b>：HttpMessageConverter 负责请求体/响应体与对象的互转；</li>
+<li><b>@ResponseBody</b>：把返回值直接写入响应体，跳过视图解析；</li>
+<li><b>@RestController</b>：= @Controller + @ResponseBody，REST 接口标配；</li>
+<li><b>Result 封装</b>：code + msg + data，前后端约定统一结构。</li>
+</ul>
+</div>
+
+<div class="sum-card">
+<h4>🌐 RESTful</h4>
+<ul>
+<li><b>资源定位</b>：URI 用名词描述资源，不写动词；</li>
+<li><b>方法表达动作</b>：GET 查 / POST 增 / PUT 改 / DELETE 删；</li>
+<li><b>幂等性</b>：GET、PUT、DELETE 幂等，POST 不幂等；</li>
+<li><b>工程落地</b>：前端 fetch 按方法调用，后端 @RestController 按方法映射。</li>
+</ul>
+</div>
+
+<div class="sum-card">
+<h4>🔧 配套配置</h4>
+<ul>
+<li><b>静态资源</b>：<code>&lt;mvc:resources&gt;</code> 或 <code>&lt;mvc:default-servlet-handler/&gt;</code>；</li>
+<li><b>跨域</b>：<code>@CrossOrigin</code> 局部放行，<code>&lt;mvc:cors&gt;</code> 全局放行；</li>
+<li><b>Jackson 依赖</b>：jackson-databind + jackson-datatype-jsr310，一个都不能少。</li>
+</ul>
+</div>
+</div>
+
+<h3 style="margin-top:30px;">💪 学完本次课你已经掌握了</h3>
+<ul>
+<li>能读懂并写出 <code>@RequestMapping</code> 与全部组合注解，说清路径变量与查询参数的适用场景；</li>
+<li>能用 <code>@RequestBody</code> + 实体自动封装接收前端 JSON，并用两个日期注解解决转换问题；</li>
+<li>能独立设计一套 RESTful 学生接口（查增改删五条），返回统一 Result 结构；</li>
+<li>能用 Ajax 调接口完成增删改查，页面不刷新即可更新数据；</li>
+<li>能排查 415、404、日期输出异常、静态资源 404 这四类高频故障。</li>
+</ul>
+<p style="margin-top:14px;color:#57606a;">➡️ 下一次课：用 <b>MyBatis</b> 替换手写 JDBC，并与 <b>Spring + Spring MVC</b> 整合为 <b>SSM 架构</b>，完成贯穿项目的最后一版。</p>
+
+</script>
+
+<script>
+
+function installWatermarkAndCopyright(){
+  var watermark = document.getElementById('__wm__');
+  var copyright = document.getElementById('__cr__');
+
+  // ============ 水印（浅灰色fixed铺满视口，随滚动始终可见，不依赖页面高度）============
+  if (typeof SHOW_WATERMARK !== 'undefined' && SHOW_WATERMARK) {
+    if (watermark) watermark.remove();
+    watermark = document.createElement('div');
+    watermark.id = '__wm__';
+    document.body.appendChild(watermark);
+
+    var text = (typeof WATERMARK_TEXT !== 'undefined') ? WATERMARK_TEXT : '';
+    var fontSize = 16;
+    var ls = 2;
+    // 用隐藏探针实测文字像素宽度，避免按字数估算偏差导致长文字重叠
+    var probe = document.createElement('span');
+    probe.textContent = text;
+    probe.style.cssText = 'position:absolute;left:-99999px;top:-99999px;visibility:hidden;white-space:nowrap;'
+      + 'font-size:' + fontSize + 'px;letter-spacing:' + ls + 'px;font-weight:400;';
+    document.body.appendChild(probe);
+    var textPixelWidth = probe.offsetWidth || (text.length || 10) * (fontSize + ls);
+    document.body.removeChild(probe);
+    var textPixelHeight = Math.ceil(fontSize * 1.5);
+    var rad = 25 * Math.PI / 180;
+    var spanW = textPixelWidth * Math.cos(rad) + textPixelHeight * Math.sin(rad);
+    var spanH = textPixelWidth * Math.sin(rad) + textPixelHeight * Math.cos(rad);
+    var stepX = Math.ceil(spanW * 1.25) + 20;
+    var stepY = Math.ceil(spanH * 1.35) + 24;
+    var vw = window.innerWidth;
+    var vh = window.innerHeight;
+    // 多铺一圈，视口滚动resize时不出现空白
+    var cols = Math.ceil(vw / stepX) + 3;
+    var rows = Math.ceil(vh / stepY) + 3;
+
+    watermark.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9998;pointer-events:none;overflow:hidden;';
+    var frag = document.createDocumentFragment();
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        var t = document.createElement('span');
+        t.textContent = text;
+        // 奇数行错开半个步长，形成菱形交错
+        var offsetX = (r % 2 === 0) ? 0 : stepX / 2;
+        t.style.cssText = 'position:absolute;'
+          + 'left:' + (c * stepX + offsetX - stepX) + 'px;'
+          + 'top:'  + (r * stepY - stepY) + 'px;'
+          + 'font-size:' + fontSize + 'px;'
+          + 'color:#a8a8a8;'                  // 浅灰色
+          + 'opacity:0.11;'                   // 极淡，仅隐约可见
+          + 'font-weight:400;'
+          + 'letter-spacing:2px;'
+          + 'white-space:nowrap;'
+          + 'transform:rotate(-25deg);'
+          + 'transform-origin:left top;'
+          + 'user-select:none;';
+        frag.appendChild(t);
+      }
+    }
+    watermark.appendChild(frag);
+  } else {
+    if (watermark) { watermark.remove(); watermark = null; }
+  }
+
+  // ============ 版权信息条（追加到 main 末尾）============
+  if (typeof SHOW_COPYRIGHT !== 'undefined' && SHOW_COPYRIGHT) {
+    if (copyright) copyright.remove();
+    copyright = document.createElement('div');
+    copyright.id = '__cr__';
+    copyright.style.cssText = 'text-align:center;padding:22px 20px;color:#8a8f98;font-size:12px;border-top:1px solid #eaecef;background:#f6f8fa;margin-top:40px;line-height:1.9;clear:both;';
+    var main = document.getElementById('main');
+    var projName = document.title;
+    copyright.innerHTML = '<div style="font-weight:600;color:#57606a;margin-bottom:4px;letter-spacing:0.5px;">'
+      + ((typeof COPYRIGHT_TEXT !== 'undefined') ? COPYRIGHT_TEXT : '')
+      + '</div>'
+      + '<div>项目：<b style="color:#0969da;">' + projName + '</b> · 课时：4×40分钟=160分钟 · 适用环境：JDK 17 + IDEA 2024.1 + Tomcat 10.1.59 + Maven 3.9+</div>';
+    if (main) main.appendChild(copyright);
+    else document.body.appendChild(copyright);
+  } else {
+    if (copyright) { copyright.remove(); copyright = null; }
+  }
+}
+window.addEventListener('resize', function(){ installWatermarkAndCopyright(); });
+
+var _origRender = render;
+render = function(){
+  try { _origRender.apply(this, arguments); }
+  catch(e){ console.error(e); }
+  // 切换步骤/知识点后面板展开可能改变布局，重新铺设一次
+  setTimeout(installWatermarkAndCopyright, 100);
+};
+
+// 首次渲染
+render();
+
+</script>
+</body>
+</html>

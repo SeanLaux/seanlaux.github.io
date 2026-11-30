@@ -1,0 +1,2456 @@
+<!--
+================================================================================
+  《Java Web 应用开发》交互式教学课件 · 单课空白模板
+================================================================================
+
+【结构顺序（严格遵守，否则渲染失败）】
+  <head>…</head>                    CSS样式（配色/布局/代码高亮/分类色条/水印等）
+  <body>
+    <div class="topbar">             顶栏（logo/标题/教师模式标识）
+    <div class="rail" id="rail">     左侧步骤轨道（JS动态渲染）
+    <div id="stage">                 主舞台（JS动态渲染）
+    <div id="toast">                 消息提示
+    【替换点6】&lt;script id="src-*">   源码容器（每个代码文件一个）
+    【替换点7】&lt;script id="kp-*">    知识点内容（每个知识点一个）
+    &lt;script>主JS第一段&lt;/script&gt;      常量+COURSE配置+工具函数+渲染+防复制
+    &lt;script id="tpl-*">             内置6个信息步骤模板（goal/env/struct/verify/std/summary）
+    &lt;script>主JS第二段&lt;/script&gt;      水印+版权+劫持render+首次render()调用
+  </body>
+
+【使用方法】搜索 "__" 定位所有占位符，共7处替换点：
+  【替换点1】<title> 与 顶栏文案：第一次课 · Spring 框架实战 / 学生信息管理系统 / Spring / Java Web 应用开发
+  【替换点2】COPYRIGHT_TEXT  页脚版权文字
+  【替换点3】WATERMARK_TEXT  水印文字（建议10~16字，过长会重叠）
+  【替换点4】const COURSE = {…}   课程元数据 + KPMETA + steps[]
+  【替换点5】（已内置5类知识点，Servlet章节解除 sec 注释即可新增安全配置类）
+  【替换点6】添加 &lt;script type="text/plain" id="src-xxx"> 源码块
+  【替换点7】添加 &lt;script type="text/html"  id="kp-xxx">  知识点块
+
+【源码级开关（无UI按钮）】
+  const TEACHER_MODE = false;   // true=教师可复制  false=学生防复制（默认）
+  const SHOW_COPYRIGHT = true;  // 底部版权信息条
+  const SHOW_WATERMARK = true;  // 全屏斜向水印
+
+【默认环境配置】
+  JDK 17 LTS + IntelliJ IDEA 2024.1 + Apache Tomcat 10.1.59 + Maven 3.9+ + Jakarta EE 9+
+  pom.xml 4个标准依赖：
+    jakarta.servlet:jakarta.servlet-api:6.0.0          (provided)
+    jakarta.servlet.jsp:jakarta.servlet.jsp-api:3.1.1  (provided)
+    jakarta.servlet.jsp.jstl:jakarta.servlet.jsp.jstl-api:3.0.0
+    org.glassfish.web:jakarta.servlet.jsp.jstl:3.0.1
+================================================================================
+-->
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第1次课 · JSP开发模型与Spring入门 · 学生信息管理系统</title>
+<style>
+:root{
+  --bg:#eef1f6;--panel:#fff;--line:#e1e7ef;--line2:#eef2f7;
+  --text:#1f2328;--muted:#6b7480;--brand:#e8632a;--brand2:#cf5320;
+  --data:#0b6b53;--data2:#8a5a00;
+  --codebg:#ffffff;--gut:#f7f9fc;--gut2:#fbfcfe;
+  --basic:#0969da;--object:#8250df;--flow:#1a7f37;--request:#bc4c00;--tag:#bf3989;
+  --std:#4a5563;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html{scroll-behavior:smooth;}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB","Source Han Sans SC",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-size:14px;line-height:1.75;}
+button{font-family:inherit;cursor:pointer;}
+code,pre,.mono{font-family:"JetBrains Mono","Cascadia Mono",Consolas,"Courier New","Microsoft YaHei",monospace;}
+body.student-mode,body.student-mode *{-webkit-user-select:none!important;user-select:none!important;}
+body.student-mode .kp-body,body.student-mode .kp-body *{-webkit-user-select:text!important;user-select:text!important;}
+
+.topbar{position:sticky;top:0;z-index:80;background:#1b2430;color:#fff;
+  display:flex;align-items:center;gap:22px;padding:10px 22px;flex-wrap:wrap;
+  box-shadow:0 2px 14px rgba(15,25,40,.22);}
+.brand{display:flex;align-items:center;gap:12px;min-width:270px;}
+.logo{width:42px;height:42px;flex:0 0 42px;border-radius:10px;background:linear-gradient(135deg,#ff8a4c,#e8632a);
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;letter-spacing:.5px;}
+.b1{font-size:15.5px;font-weight:700;letter-spacing:.3px;}
+.b2{font-size:12px;color:#9fb0c4;margin-top:1px;letter-spacing:.4px;}
+.tmode{margin-left:auto;font-size:12.5px;padding:5px 12px;border-radius:999px;
+  background:#2d3a49;color:#c3cfdd;border:1px solid #3a495b;}
+.tmode.on{background:#e8f7ee;color:#12693a;border-color:#6ebf8a;}
+
+.rail{position:sticky;top:62px;z-index:70;background:#fff;border-bottom:1px solid var(--line);
+  padding:9px 22px;display:flex;gap:8px;overflow-x:auto;white-space:nowrap;
+  box-shadow:0 2px 8px rgba(20,35,60,.05);}
+.rail::-webkit-scrollbar{height:5px;}
+.rail::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px;}
+.stepchip{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);
+  border-radius:999px;padding:6px 14px;font-size:13px;color:#48525f;transition:.16s;flex:0 0 auto;}
+.stepchip .n{width:19px;height:19px;border-radius:50%;background:#eef2f7;color:#5b6673;font-size:11.5px;
+  display:flex;align-items:center;justify-content:center;font-weight:700;}
+.stepchip:hover{border-color:#b9c6d6;background:#f7fafd;}
+.stepchip.active{background:#1b2430;border-color:#1b2430;color:#fff;font-weight:700;}
+.stepchip.active .n{background:var(--brand);color:#fff;}
+.stepchip.done .n{background:#d8f0e2;color:#1a7f37;}
+
+.wrap{max-width:1600px;margin:0 auto;padding:22px 22px 80px;}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  box-shadow:0 3px 16px rgba(23,40,70,.06);padding:26px 30px;}
+.step-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:6px;flex-wrap:wrap;}
+.step-kind{font-size:12px;font-weight:700;letter-spacing:.6px;padding:4px 11px;border-radius:6px;
+  background:#eef4ff;color:#0969da;flex:0 0 auto;margin-top:3px;}
+.step-kind.code{background:#fff1e8;color:#c9541c;}
+.step-kind.env{background:#e8f7ee;color:#12693a;}
+.step-kind.std{background:#f4edff;color:#8250df;}
+.step-title{font-size:20px;font-weight:800;letter-spacing:.2px;margin:0;}
+.step-sub{color:var(--muted);font-size:13px;margin-top:2px;}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;margin-top:4px;}
+.pill{font-size:12px;padding:4px 11px;border-radius:999px;background:#f2f5f9;color:#55606d;border:1px solid #e6ecf4;}
+.pill.time{background:#fff8ec;color:#9a6400;border-color:#f6e3c4;}
+.pill.file{background:#eef7f1;color:#12693a;border-color:#d5ebdd;}
+
+.workbench{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(360px,1fr);
+  gap:18px;align-items:start;margin-top:18px;}
+@media (max-width:1180px){.workbench{grid-template-columns:1fr;}}
+
+.left-col{min-width:0;display:flex;flex-direction:column;gap:16px;}
+.guide-box{background:#f8fafd;border:1px solid var(--line);border-left:4px solid var(--brand);
+  border-radius:10px;padding:14px 18px;}
+.guide-box h4{margin:0 0 8px;font-size:14px;color:#243040;letter-spacing:.3px;}
+.guide-box ol{margin:0;padding-left:20px;}
+.guide-box li{margin:5px 0;font-size:13.5px;color:#3c4757;}
+.guide-box li b{color:#16202c;}
+
+.code-panel{background:var(--codebg);border:1px solid #dde4ee;border-radius:12px;
+  overflow:hidden;box-shadow:0 4px 18px rgba(22,40,70,.07);}
+.code-head{display:flex;align-items:center;gap:12px;padding:9px 14px;background:#f8fafc;
+  border-bottom:1px solid #e5ebf3;flex-wrap:wrap;}
+.filedot{display:flex;gap:5px;}
+.filedot i{width:10px;height:10px;border-radius:50%;display:block;}
+.code-file{font-size:13px;font-weight:700;color:#33404f;letter-spacing:.3px;}
+.code-file small{font-weight:400;color:var(--muted);margin-left:6px;}
+.codeacts{margin-left:auto;display:flex;gap:8px;}
+.mini-btn{background:#fff;border:1px solid #d6dfea;color:#41505f;border-radius:7px;
+  padding:5px 12px;font-size:12.5px;transition:.15s;}
+.mini-btn:hover{background:#eef4fb;border-color:#b7c9dd;color:#12212f;}
+.mini-btn.ok{background:#e8f7ee;border-color:#bfe3cd;color:#12693a;}
+.mini-btn:disabled{opacity:.5;cursor:not-allowed;}
+
+.legend{display:flex;gap:6px;flex-wrap:wrap;padding:8px 14px;background:#fcfdff;
+  border-bottom:1px solid #eef2f8;}
+.lg{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#5d6875;
+  background:#fff;border:1px solid #e6ecf4;border-radius:999px;padding:3px 10px;}
+.lg b{font-size:12.5px;}
+
+.code-body{max-height:640px;overflow:auto;padding:8px 0;background:var(--codebg);}
+.code-body::-webkit-scrollbar{width:10px;height:10px;}
+.code-body::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:5px;}
+.code-body::-webkit-scrollbar-track{background:#f4f7fb;}
+.cl{display:flex;align-items:flex-start;min-height:22px;border-left:3px solid transparent;}
+.cl:hover{background:#f4f8ff;}
+.cl.clickable{cursor:pointer;}
+.cl.clickable:hover{background:#eaf3ff;}
+.cl.active{background:#e4f0ff!important;border-left-color:#0969da!important;}
+.cl .ic{flex:0 0 30px;text-align:center;font-size:13px;line-height:22px;user-select:none;padding-top:1px;}
+.cl .ln{flex:0 0 40px;text-align:right;padding-right:12px;font-size:12px;color:#a6b3c2;
+  line-height:22px;user-select:none;font-family:Consolas,monospace;}
+.cl.active .ln{color:#0969da;font-weight:700;}
+.cl .src{flex:1 1 auto;white-space:pre;padding-right:20px;font-size:13px;line-height:22px;
+  color:#1f2328;font-family:"JetBrains Mono","Cascadia Mono",Consolas,"Courier New",monospace;}
+.cl.marked{border-left-width:3px;border-left-style:solid;}
+.cl.marked.k-basic{border-left-color:var(--basic);background:rgba(9,105,218,.035);}
+.cl.marked.k-object{border-left-color:var(--object);background:rgba(130,80,223,.035);}
+.cl.marked.k-flow{border-left-color:var(--flow);background:rgba(26,127,55,.035);}
+.cl.marked.k-request{border-left-color:var(--request);background:rgba(188,76,0,.035);}
+.cl.marked.k-tag{border-left-color:var(--tag);background:rgba(191,57,137,.035);}
+.cl.marked:hover{filter:saturate(1.15);}
+.code-body .cl.marked:hover{background:#eff5ff;}
+.code-body .cl.active .ic{transform:scale(1.25);}
+
+.tok-cmt{color:#6e7781;font-style:italic;}
+.tok-kw{color:#cf222e;font-weight:700;}
+.tok-str{color:#0a3069;}
+.tok-num{color:#0550ae;}
+.tok-tag{color:#116329;font-weight:700;}
+.tok-attr{color:#0550ae;}
+.tok-punc{color:#57606a;}
+.tok-jsp{color:#8250df;font-weight:700;}
+.tok-jspcode{color:#953800;}
+.tok-el{color:#8250df;font-weight:700;background:#faf5ff;border-radius:3px;padding:0 2px;}
+.tok-dir{color:#bf3989;font-weight:700;}
+
+.kp-panel{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+  box-shadow:0 4px 18px rgba(22,40,70,.07);position:sticky;top:118px;max-height:calc(100vh - 140px);
+  display:flex;flex-direction:column;}
+@media (max-width:1180px){.kp-panel{position:static;max-height:none;}}
+.kp-head{display:flex;align-items:center;gap:10px;padding:11px 16px;
+  background:linear-gradient(135deg,#f7f9fc,#eef3fa);border-bottom:1px solid #e5ebf3;flex-wrap:wrap;}
+.kp-head .t{font-size:14px;font-weight:800;color:#1b2430;letter-spacing:.3px;}
+.kp-head .hint{font-size:11.5px;color:var(--muted);}
+.kp-nav{margin-left:auto;display:flex;gap:6px;}
+.kp-nav button{background:#fff;border:1px solid #d6dfea;border-radius:7px;padding:4px 10px;
+  font-size:12px;color:#41505f;}
+.kp-nav button:hover{background:#eef4fb;border-color:#b7c9dd;}
+.kp-nav button:disabled{opacity:.4;cursor:not-allowed;}
+.kp-chips{display:flex;gap:6px;flex-wrap:wrap;padding:9px 14px;border-bottom:1px solid #eef2f8;background:#fcfdff;}
+.kchip{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:4px 10px;border-radius:999px;
+  background:#f3f6fa;border:1px solid #e3eaf3;color:#4c5765;transition:.15s;}
+.kchip:hover{background:#e9f1fb;border-color:#c3d5e9;}
+.kchip.on{background:#1b2430;border-color:#1b2430;color:#fff;font-weight:700;}
+.kp-body{padding:16px 18px 24px;overflow:auto;flex:1 1 auto;}
+.kp-body::-webkit-scrollbar{width:9px;}
+.kp-body::-webkit-scrollbar-thumb{background:#cfd8e3;border-radius:5px;}
+.kp-empty{text-align:center;color:#8b96a5;padding:50px 20px;font-size:14px;line-height:2;}
+.kp-empty .big{font-size:40px;display:block;margin-bottom:12px;}
+.kp-empty b{color:#2d3a49;}
+.kpcard{border:1px solid #e6ecf4;border-radius:11px;overflow:hidden;margin-bottom:16px;background:#fff;}
+.kpcard-head{display:flex;align-items:center;gap:9px;padding:11px 14px;border-bottom:1px solid #eef2f8;}
+.kpcard-head .ic{font-size:16px;}
+.kpcard-head .tt{font-size:15px;font-weight:800;color:#141b23;}
+.kpcard-head .cat{margin-left:auto;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:6px;}
+.kpcard-body{padding:14px 16px 18px;font-size:13.5px;color:#2c3540;}
+.kp-def{background:#f7fafd;border:1px solid #e6eef7;border-left:4px solid #4a90d9;
+  border-radius:8px;padding:11px 14px;margin-bottom:14px;color:#26313d;}
+.kpcard h5{margin:16px 0 8px;font-size:13.5px;color:#16202c;display:flex;align-items:center;gap:7px;
+  padding-bottom:5px;border-bottom:1px dashed #e3eaf3;}
+.kpcard h5:first-of-type{margin-top:6px;}
+.kpcard ul,.kpcard ol{margin:6px 0;padding-left:20px;}
+.kpcard li{margin:4px 0;}
+.kpcard b{color:#101820;}
+table.kpt{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:12.8px;}
+table.kpt th{background:#f4f7fb;color:#2b3542;text-align:left;padding:7px 10px;
+  border:1px solid #e3eaf3;font-weight:700;}
+table.kpt td{padding:7px 10px;border:1px solid #e8eef6;vertical-align:top;}
+table.kpt tr:nth-child(even) td{background:#fbfcfe;}
+table.kpt code{background:#eef4fb;padding:1px 5px;border-radius:4px;font-size:12px;color:#0a3d78;}
+pre.kpcode{background:#f8fafc;border:1px solid #e5ebf3;border-radius:8px;padding:11px 13px;
+  overflow-x:auto;font-size:12.6px;line-height:1.7;color:#1f2937;margin:8px 0 12px;white-space:pre;}
+pre.kpcode .c-str{color:#0a3069;}
+pre.kpcode .c-kw{color:#cf222e;font-weight:700;}
+pre.kpcode .c-cmt{color:#6e7781;font-style:italic;}
+pre.kpcode .c-jsp{color:#8250df;font-weight:700;}
+pre.kpcode .c-el{color:#8250df;font-weight:700;}
+pre.kpcode .c-tag{color:#116329;font-weight:700;}
+.tip{background:#e8f7ee;border:1px solid #bfe3cd;border-left:4px solid #1a7f37;
+  border-radius:7px;padding:9px 13px;margin:10px 0;font-size:13px;color:#124225;}
+.warn{background:#fff8ec;border:1px solid #f6e3c4;border-left:4px solid #bc4c00;
+  border-radius:7px;padding:9px 13px;margin:10px 0;font-size:13px;color:#6b3f00;}
+.std{background:#f4edff;border:1px solid #e0d1ff;border-left:4px solid #8250df;
+  border-radius:7px;padding:9px 13px;margin:10px 0;font-size:13px;color:#4a2e87;}
+.kplink{display:inline-block;margin:3px 4px 3px 0;padding:4px 10px;border-radius:6px;
+  background:#eef4fb;border:1px solid #cfe0f2;color:#0a3d78;font-size:12px;cursor:pointer;}
+.kplink:hover{background:#ddeaf8;}
+
+.info-section{margin-top:18px;}
+.info-section h3{font-size:17px;margin:20px 0 10px;color:#1b2430;padding-left:10px;border-left:4px solid var(--brand);}
+.info-section h4{font-size:14.5px;margin:16px 0 8px;color:#2d3a49;}
+.info-section p{font-size:13.5px;color:#3c4757;margin:8px 0;}
+.info-section ul,.info-section ol{padding-left:22px;}
+.info-section li{margin:4px 0;font-size:13.5px;color:#3c4757;}
+.info-section table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13px;}
+.info-section table th,.info-section table td{border:1px solid #e3eaf3;padding:8px 12px;text-align:left;}
+.info-section table th{background:#f4f7fb;color:#2b3542;}
+.pom-box{background:#f6f8fa;color:#24292f;border:1px solid #d0d7de;border-left:4px solid #0969da;border-radius:10px;padding:18px 22px;font-family:"JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;font-size:13.5px;line-height:1.75;white-space:pre;overflow-x:auto;tab-size:4;box-shadow:0 1px 3px rgba(0,0,0,.06);margin:14px 0;}
+.pom-box .p-kw{color:#cf222e;font-weight:600;}
+.pom-box .p-str{color:#0a3069;}
+.pom-box .p-tag{color:#116329;}
+.pom-box .p-cmt{color:#6e7781;font-style:italic;}
+.pom-box .p-num{color:#953800;}
+.tree{background:#f8fafc;border:1px solid #e5ebf3;border-radius:10px;padding:16px 20px;font-family:"JetBrains Mono",Consolas,monospace;
+  font-size:13px;line-height:1.9;white-space:pre;margin:10px 0;color:#3c4757;}
+.tree .dir{color:#0969da;font-weight:700;}.tree .file{color:#1f2328;}.tree .note{color:#8b96a5;font-style:italic;}
+.browser-mock{background:#fff;border:1px solid #dde4ee;border-radius:10px;overflow:hidden;margin:14px 0;max-width:680px;}
+.browser-bar{background:#f4f7fb;padding:8px 12px;display:flex;gap:6px;align-items:center;border-bottom:1px solid #e5ebf3;}
+.browser-bar i{width:10px;height:10px;border-radius:50%;}
+.browser-url{flex:1;background:#fff;border:1px solid #d6dfea;border-radius:6px;padding:4px 10px;font-size:12px;color:#5b6673;font-family:Consolas,monospace;}
+.browser-body{padding:24px;background:#fff;min-height:160px;}
+.kpi-row{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0;}
+.kpi{flex:1 1 180px;background:linear-gradient(135deg,#fff8ec,#fef3e2);border:1px solid #f6e3c4;border-radius:10px;padding:14px 16px;}
+.kpi .v{font-size:22px;font-weight:800;color:#cf5320;}
+.kpi .l{font-size:12px;color:#8a5a00;margin-top:4px;}
+.sumgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:14px;}
+.kitem{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;gap:10px;align-items:flex-start;cursor:pointer;transition:.18s;}
+.kitem:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(23,40,70,.1);border-color:#b7c9dd;}
+.kitem .ic{font-size:22px;flex:0 0 30px;}
+.kitem .kt{font-size:13.5px;font-weight:700;color:#1b2430;}
+.kitem .kc{font-size:11.5px;color:#7b8795;margin-top:3px;}
+
+.navrow{display:flex;justify-content:space-between;margin-top:22px;gap:10px;flex-wrap:wrap;}
+.navrow button{background:#fff;border:1px solid #d6dfea;color:#41505f;border-radius:8px;padding:8px 18px;font-size:13.5px;}
+.navrow button.primary{background:linear-gradient(135deg,#ff8a4c,#e8632a);color:#fff;border-color:transparent;font-weight:700;}
+.navrow button:hover{filter:brightness(1.05);}
+.navrow button:disabled{opacity:.4;cursor:not-allowed;}
+
+.toast{position:fixed;right:20px;bottom:24px;z-index:999;padding:12px 20px;border-radius:10px;
+  font-size:13.5px;color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.2);opacity:0;transform:translateY(20px);
+  transition:.25s;pointer-events:none;max-width:360px;}
+.toast.show{opacity:1;transform:translateY(0);}
+.toast.ok{background:#1a7f37;}
+.toast.err{background:#cf222e;}
+.toast.warn{background:#bc4c00;}
+
+/* ============ 水印 ============ */
+.wm-layer{position:fixed;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:9998;overflow:hidden;}
+.wm-layer .wm-tile{position:absolute;color:rgba(9,105,218,.13);font:700 24px/1.2 "Microsoft YaHei",sans-serif;
+  transform:rotate(-28deg);white-space:nowrap;letter-spacing:2px;user-select:none;}
+/* ============ 页脚版权 ============ */
+.cr-foot{margin-top:24px;padding:14px 18px;text-align:center;font-size:12.5px;color:#6e7781;
+  border-top:1px solid #eaeef2;background:#f6f8fa;border-radius:0 0 10px 10px;line-height:1.8;}
+.cr-foot b{color:#24292f;}.cr-foot .dot{color:#d0d7de;margin:0 8px;}
+/* ==== 构建注入：信息页补充样式（envt 表格 / 错误清单 / 小结卡片 / 流程图）==== */
+.info-section table.envt{width:100%;border-collapse:collapse;margin:10px 0;font-size:13px;}
+.info-section table.envt th,.info-section table.envt td{border:1px solid #e3eaf3;padding:8px 12px;text-align:left;vertical-align:top;}
+.info-section table.envt th{background:#f4f7fb;color:#2b3542;}
+.info-section .err-list{margin:14px 0;display:flex;flex-direction:column;gap:10px;}
+.info-section .err-item{display:flex;gap:10px;background:#fff8f8;border:1px solid #f6d5d5;border-left:4px solid #cf222e;border-radius:8px;padding:10px 13px;}
+.info-section .err-no{flex:none;width:24px;height:24px;border-radius:50%;background:#cf222e;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;}
+.info-section .err-why{color:#8a5a00;}
+.info-section .err-fix{color:#12693a;}
+.info-section .summary-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:14px;}
+.info-section .sum-card{background:#f8fafc;border:1px solid #e5ebf3;border-radius:10px;padding:14px 16px;}
+.info-section .sum-card h4{margin:0 0 8px;color:#0969da;font-size:14px;}
+.info-section .sum-card ul{padding-left:20px;margin:0;}
+.info-section .sum-card li{font-size:12.8px;color:#3c4757;margin:5px 0;line-height:1.6;}
+.info-section .flowchart{background:#f8fafc;border:1px solid #e5ebf3;border-radius:10px;padding:14px 18px;font-family:"JetBrains Mono",Consolas,monospace;font-size:12.5px;line-height:1.9;white-space:pre;overflow-x:auto;color:#1f2328;}
+
+</style>
+</head>
+<body class="student-mode">
+
+<!-- ============ 顶栏 ============ -->
+<div class="topbar">
+  <div class="brand">
+    <div class="logo">Spring</div>
+    <div>
+      <div class="b1">Java Web 应用开发</div>
+      <div class="b2">第1次课 · JSP开发模型与Spring入门 · 学生信息管理系统</div>
+    </div>
+  </div>
+  <div class="tmode" id="tmode">🛡️ 教师模式：关闭</div>
+</div>
+
+<!-- ============ 步骤轨道 ============ -->
+<div class="rail" id="rail"></div>
+
+<!-- ============ 主舞台 ============ -->
+<div class="wrap" id="stage"></div>
+
+<!-- ============ Toast ============ -->
+<div class="toast" id="toast"></div>
+
+<!-- ============ 源码容器（script text/plain 避免嵌套解析问题） ============ -->
+
+<!-- ==================================================================== -->
+<!-- 【替换点6】源码容器区（自动构建） -->
+<script type="text/plain" id="src-pom.xml">
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.example</groupId>
+    <artifactId>spring-ioc-student</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <packaging>war</packaging>
+
+    <properties>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <spring.version>6.2.18</spring.version>
+    </properties>
+
+    <dependencies>
+        <!-- ① Servlet 6.0 API：Tomcat 自带，scope=provided -->
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <version>6.0.0</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- ② JSP 3.1 API：Tomcat 自带，scope=provided -->
+        <dependency>
+            <groupId>jakarta.servlet.jsp</groupId>
+            <artifactId>jakarta.servlet.jsp-api</artifactId>
+            <version>3.1.1</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- ③ JSTL 3.0 API + 实现：用于 JSP 页面标签 -->
+        <dependency>
+            <groupId>jakarta.servlet.jsp.jstl</groupId>
+            <artifactId>jakarta.servlet.jsp.jstl-api</artifactId>
+            <version>3.0.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.web</groupId>
+            <artifactId>jakarta.servlet.jsp.jstl</artifactId>
+            <version>3.0.1</version>
+        </dependency>
+
+        <!-- ④ MySQL 8.x 驱动 -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <version>8.0.33</version>
+        </dependency>
+
+        <!-- ⑤ Spring 核心容器：含 core / beans / context / aop / expression -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
+            <version>${spring.version}</version>
+        </dependency>
+
+        <!-- ⑥ Spring Web：提供 ContextLoaderListener / WebApplicationContext -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-web</artifactId>
+            <version>${spring.version}</version>
+        </dependency>
+
+        <!-- ⑦ jakarta.annotation-api：提供 @Resource 注解（Tomcat 自带，provided） -->
+        <dependency>
+            <groupId>jakarta.annotation</groupId>
+            <artifactId>jakarta.annotation-api</artifactId>
+            <version>2.1.1</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>spring-ioc-student</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <version>3.4.0</version>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+
+</script>
+<script type="text/plain" id="src-init.sql">
+-- ============================================================
+-- 学生信息管理系统 · 建库建表脚本（四次课共用同一张表）
+-- ============================================================
+CREATE DATABASE IF NOT EXISTS student_db
+    DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+USE student_db;
+
+-- 学生表
+DROP TABLE IF EXISTS student;
+CREATE TABLE student (
+    id          INT PRIMARY KEY AUTO_INCREMENT,   -- 主键，自增
+    name        VARCHAR(30)  NOT NULL,            -- 姓名
+    gender      VARCHAR(4)   NOT NULL,            -- 性别
+    age         INT,                              -- 年龄
+    major       VARCHAR(50),                      -- 专业
+    enroll_date DATE                              -- 入学日期
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 3 条测试数据
+INSERT INTO student(name, gender, age, major, enroll_date) VALUES
+('张三', '男', 20, '计算机科学与技术', '2024-09-01'),
+('李四', '女', 19, '软件工程',         '2025-09-01'),
+('王五', '男', 21, '网络工程',         '2023-09-01');
+
+</script>
+<script type="text/plain" id="src-jdbc.properties">
+# 数据库连接四要素（放在 src/main/resources 下）
+jdbc.driver=com.mysql.cj.jdbc.Driver
+jdbc.url=jdbc:mysql://localhost:3306/student_db?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+jdbc.username=root
+jdbc.password=123456
+
+</script>
+<script type="text/plain" id="src-Student.java">
+package com.example.spring.entity;
+
+import java.time.LocalDate;
+
+/**
+ * 学生实体类（JavaBean）
+ * 一个对象 = 学生表里的一行记录。
+ * JavaBean 规范：私有字段 + 公有无参构造 + getter/setter。
+ */
+public class Student {
+
+    private Integer   id;          // 主键
+    private String    name;        // 姓名
+    private String    gender;      // 性别
+    private Integer   age;         // 年龄
+    private String    major;       // 专业
+    private LocalDate enrollDate;  // 入学日期（值类型用 Java 8 日期类）
+
+    public Student() {
+    }
+
+    public Student(Integer id, String name, String gender,
+                   Integer age, String major, LocalDate enrollDate) {
+        this.id = id;
+        this.name = name;
+        this.gender = gender;
+        this.age = age;
+        this.major = major;
+        this.enrollDate = enrollDate;
+    }
+
+    public Integer getId() { return id; }
+    public void setId(Integer id) { this.id = id; }
+
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public String getGender() { return gender; }
+    public void setGender(String gender) { this.gender = gender; }
+
+    public Integer getAge() { return age; }
+    public void setAge(Integer age) { this.age = age; }
+
+    public String getMajor() { return major; }
+    public void setMajor(String major) { this.major = major; }
+
+    public LocalDate getEnrollDate() { return enrollDate; }
+    public void setEnrollDate(LocalDate enrollDate) { this.enrollDate = enrollDate; }
+
+    @Override
+    public String toString() {
+        return "Student{id=" + id + ", name='" + name + "', gender='" + gender
+                + "', age=" + age + ", major='" + major + "', enrollDate=" + enrollDate + '}';
+    }
+}
+
+</script>
+<script type="text/plain" id="src-JdbcUtil.java">
+package com.example.spring.util;
+
+import java.io.InputStream;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.Properties;
+
+/**
+ * JDBC 工具类（上一模块已学过，这里直接复用）
+ *   ① 静态代码块：读 jdbc.properties、注册驱动
+ *   ② getConnection()：获取连接
+ *   ③ close(...)   ：统一关闭 ResultSet / Statement / Connection
+ */
+public final class JdbcUtil {
+
+    private static String url;
+    private static String username;
+    private static String password;
+
+    static {
+        try (InputStream in = JdbcUtil.class.getClassLoader()
+                .getResourceAsStream("jdbc.properties")) {
+            Properties prop = new Properties();
+            prop.load(in);
+            Class.forName(prop.getProperty("jdbc.driver"));
+            url      = prop.getProperty("jdbc.url");
+            username = prop.getProperty("jdbc.username");
+            password = prop.getProperty("jdbc.password");
+        } catch (Exception e) {
+            throw new ExceptionInInitializerError("初始化 JdbcUtil 失败：" + e.getMessage());
+        }
+    }
+
+    private JdbcUtil() {
+    }
+
+    public static Connection getConnection() throws SQLException {
+        return DriverManager.getConnection(url, username, password);
+    }
+
+    public static void close(ResultSet rs, Statement st, Connection conn) {
+        if (rs != null)   { try { rs.close(); }   catch (SQLException ignored) { } }
+        if (st != null)   { try { st.close(); }   catch (SQLException ignored) { } }
+        if (conn != null) { try { conn.close(); } catch (SQLException ignored) { } }
+    }
+}
+
+</script>
+<script type="text/plain" id="src-StudentDao.java">
+package com.example.spring.dao;
+
+import com.example.spring.entity.Student;
+import com.example.spring.util.JdbcUtil;
+
+import java.sql.Connection;
+import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 学生数据访问对象（DAO）
+ * 把"怎么查数据库"这件事单独收进一个类，无论是 Model1 的 JSP
+ * 还是 Model2 的 Servlet，都复用同一份代码 —— 这就是分层的第一层价值。
+ */
+public class StudentDao {
+
+    /** 查询全部学生 */
+    public List<Student> findAll() {
+        String sql = "SELECT id, name, gender, age, major, enroll_date FROM student ORDER BY id";
+        List<Student> list = new ArrayList<>();
+        try (Connection conn = JdbcUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(mapRow(rs));
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("查询学生列表失败", e);
+        }
+        return list;
+    }
+
+    /** 按主键查询单个学生，查不到返回 null */
+    public Student findById(Integer id) {
+        String sql = "SELECT id, name, gender, age, major, enroll_date FROM student WHERE id = ?";
+        try (Connection conn = JdbcUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapRow(rs) : null;
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("查询学生失败，id=" + id, e);
+        }
+    }
+
+    /** 新增学生，返回受影响行数 */
+    public int insert(Student s) {
+        String sql = "INSERT INTO student(name, gender, age, major, enroll_date) VALUES(?,?,?,?,?)";
+        try (Connection conn = JdbcUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, s.getName());
+            ps.setString(2, s.getGender());
+            ps.setInt(3, s.getAge());
+            ps.setString(4, s.getMajor());
+            ps.setDate(5, Date.valueOf(s.getEnrollDate()));   // LocalDate -> java.sql.Date
+            return ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("新增学生失败", e);
+        }
+    }
+
+    /** 结果集一行 -> Student 对象 */
+    private Student mapRow(ResultSet rs) throws SQLException {
+        Student s = new Student();
+        s.setId(rs.getInt("id"));
+        s.setName(rs.getString("name"));
+        s.setGender(rs.getString("gender"));
+        s.setAge(rs.getInt("age"));
+        s.setMajor(rs.getString("major"));
+        Date d = rs.getDate("enroll_date");
+        s.setEnrollDate(d == null ? null : d.toLocalDate());   // 显式转换为 LocalDate
+        return s;
+    }
+}
+
+</script>
+<script type="text/plain" id="src-model1-list.jsp">
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page import="java.util.List" %>
+<%@ page import="com.example.spring.entity.Student" %>
+<%@ page import="com.example.spring.dao.StudentDao" %>
+<%--
+    【Model1 演示】JSP + JavaBean 模式
+    页面里既写"取数据"的 Java 脚本，又写"显示数据"的 HTML，
+    业务逻辑、数据访问、页面展示全部挤在一个 JSP 中。
+    优点：小页面写起来快；缺点：耦合重、难复用、难维护、难测试。
+--%>
+<%
+    // 视图层直接 new DAO 取数据 —— 这正是 Model1 的典型写法
+    StudentDao dao = new StudentDao();
+    List<Student> students = dao.findAll();
+%>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>Model1 · 学生列表（JSP + JavaBean）</title>
+    <style>
+        body{font-family:"Microsoft YaHei",sans-serif;background:#f6f8fa;margin:0;padding:30px;}
+        h2{color:#1f2328;}
+        table{width:100%;border-collapse:collapse;background:#fff;font-size:14px;}
+        th,td{border:1px solid #d0d7de;padding:9px 12px;text-align:center;}
+        th{background:#f6f8fa;}
+        .tip{background:#fff8ec;border:1px solid #f6e3c4;border-left:4px solid #bc4c00;
+             padding:10px 14px;border-radius:6px;color:#8a5a00;font-size:13px;margin-bottom:16px;}
+    </style>
+</head>
+<body>
+<div class="tip">⚠️ 这是 Model1（JSP + JavaBean）页面：数据访问逻辑直接写在 JSP 脚本里。</div>
+<h2>👨‍🎓 学生列表 · Model1 版</h2>
+<table>
+    <tr>
+        <th>学号</th><th>姓名</th><th>性别</th><th>年龄</th><th>专业</th><th>入学日期</th>
+    </tr>
+    <% for (Student s : students) { %>
+    <tr>
+        <td><%= s.getId() %></td>
+        <td><%= s.getName() %></td>
+        <td><%= s.getGender() %></td>
+        <td><%= s.getAge() %></td>
+        <td><%= s.getMajor() %></td>
+        <td><%= s.getEnrollDate() %></td>
+    </tr>
+    <% } %>
+</table>
+</body>
+</html>
+
+</script>
+<script type="text/plain" id="src-StudentService.java">
+package com.example.spring.service;
+
+import com.example.spring.dao.StudentDao;
+import com.example.spring.entity.Student;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+/**
+ * 学生业务层（Bean）
+ *
+ * 关键点：它"依赖"一个 StudentDao，但自己不 new，而是留一个 setter/字段
+ * 让 Spring 在启动时把 StudentDao 塞进来 —— 这就是控制反转（IoC）与依赖注入（DI）。
+ * 好处：换实现、加事务、写单元测试时，只需替换注入的对象，业务代码一行不改。
+ */
+@Service
+public class StudentService {
+
+    /** 依赖：由 Spring 注入（XML 用 <property>，注解用 @Autowired） */
+    @Autowired
+    private StudentDao studentDao;
+
+    /** 无参构造：Spring 通过反射实例化 Bean 时必须存在 */
+    public StudentService() {
+        System.out.println("[StudentService] 无参构造被调用 —— Spring 实例化了这个 Bean");
+    }
+
+    /** setter：XML 配置 <property name="studentDao" ref="studentDao"/> 的注入入口 */
+    public void setStudentDao(StudentDao studentDao) {
+        System.out.println("[StudentService] setStudentDao 被调用 —— 依赖注入完成");
+        this.studentDao = studentDao;
+    }
+
+    /** 业务方法：查询全部学生 */
+    public List<Student> listStudents() {
+        return studentDao.findAll();
+    }
+
+    /** 业务方法：按 id 查询学生 */
+    public Student getStudent(Integer id) {
+        return studentDao.findById(id);
+    }
+}
+
+</script>
+<script type="text/plain" id="src-applicationContext.xml">
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+                           http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+    <!-- ① 数据访问层 Bean：id 即容器中的唯一名字 -->
+    <bean id="studentDao" class="com.example.spring.dao.StudentDao"/>
+
+    <!-- ② 业务层 Bean：用 setter 注入 studentDao（依赖注入 DI）
+            ref 指向"另一个 Bean 的 id"，容器会先造好 dao 再注入 -->
+    <bean id="studentService" class="com.example.spring.service.StudentService">
+        <property name="studentDao" ref="studentDao"/>
+    </bean>
+
+    <!-- ③ 作用域演示：singleton 全局唯一（默认），prototype 每次取都新建 -->
+    <bean id="singletonDao" class="com.example.spring.dao.StudentDao" scope="singleton"/>
+    <bean id="prototypeDao" class="com.example.spring.dao.StudentDao" scope="prototype"/>
+
+</beans>
+
+</script>
+<script type="text/plain" id="src-SpringConfig.java">
+package com.example.spring.config;
+
+import com.example.spring.dao.StudentDao;
+import com.example.spring.service.StudentService;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Scope;
+
+/**
+ * 注解方式装配（与 applicationContext.xml 等价，二选一）
+ *
+ *   @Configuration  —— 声明这是一个"配置类"，作用相当于一个 XML 文件
+ *   @ComponentScan  —— 开启包扫描，自动发现 @Service / @Repository / @Controller 等 Bean
+ *   @Bean           —— 手动注册一个由方法返回值构成的 Bean（方法名即 Bean 的 id）
+ */
+@Configuration
+@ComponentScan("com.example.spring.service")
+public class SpringConfig {
+
+    /** 把 StudentDao 注册进容器（等价于 XML 里的 <bean id="studentDao" .../>） */
+    @Bean
+    public StudentDao studentDao() {
+        return new StudentDao();
+    }
+
+    /** 带参数的 @Bean：参数 studentDao 由容器自动注入（构造器注入的一种体现） */
+    @Bean
+    public StudentService studentService(StudentDao studentDao) {
+        StudentService service = new StudentService();
+        service.setStudentDao(studentDao);
+        return service;
+    }
+
+    /** 作用域演示：prototype 每次 getBean 都返回新实例（等价于 scope="prototype"） */
+    @Bean
+    @Scope("prototype")
+    public StudentDao prototypeDao() {
+        return new StudentDao();
+    }
+}
+
+</script>
+<script type="text/plain" id="src-TestSpring.java">
+package com.example.spring;
+
+import com.example.spring.config.SpringConfig;
+import com.example.spring.entity.Student;
+import com.example.spring.service.StudentService;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.support.ClassPathXmlApplicationContext;
+
+import java.util.List;
+
+/**
+ * 独立 Java 程序测试 Spring 容器（不依赖 Tomcat，直接 Run main）
+ * 运行后观察控制台：容器启动 -> 实例化 Bean -> 注入依赖 -> 调用业务方法
+ */
+public class TestSpring {
+
+    public static void main(String[] args) {
+        System.out.println("========== 方式一：XML 装配 ==========");
+        testXml();
+        System.out.println();
+        System.out.println("========== 方式二：注解装配 ==========");
+        testAnnotation();
+    }
+
+    /** XML 配置装配 */
+    private static void testXml() {
+        // ① 启动容器：读取类路径下的 applicationContext.xml
+        ClassPathXmlApplicationContext ctx =
+                new ClassPathXmlApplicationContext("applicationContext.xml");
+
+        // ② 取 Bean 的两种写法
+        StudentService s1 = (StudentService) ctx.getBean("studentService");
+        StudentService s2 = ctx.getBean("studentService", StudentService.class);
+        System.out.println("单例验证：s1 == s2 ? " + (s1 == s2));
+
+        // ③ 作用域验证：prototype 每次都是新对象
+        Object p1 = ctx.getBean("prototypeDao");
+        Object p2 = ctx.getBean("prototypeDao");
+        System.out.println("prototype 验证：p1 == p2 ? " + (p1 == p2));
+
+        // ④ 调用业务方法（内部 studentDao 已由容器注入）
+        List<Student> list = s1.listStudents();
+        System.out.println("共查询到 " + list.size() + " 名学生：");
+        list.forEach(System.out::println);
+
+        ctx.close();
+    }
+
+    /** 注解配置装配 */
+    private static void testAnnotation() {
+        AnnotationConfigApplicationContext ctx =
+                new AnnotationConfigApplicationContext(SpringConfig.class);
+
+        StudentService service = ctx.getBean(StudentService.class);
+        List<Student> list = service.listStudents();
+        System.out.println("注解方式共查询到 " + list.size() + " 名学生");
+        ctx.close();
+    }
+}
+
+</script>
+<script type="text/plain" id="src-StudentListServlet.java">
+package com.example.spring.web;
+
+import com.example.spring.entity.Student;
+import com.example.spring.service.StudentService;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.context.support.WebApplicationContextUtils;
+
+import java.io.IOException;
+import java.util.List;
+
+/**
+ * Model2（MVC）演示：Servlet 只当"控制器"
+ *   接请求  ->  从 Spring 容器取 Service  ->  调业务  ->  数据放 request  ->  转发给 JSP
+ * 视图只负责展示，控制逻辑不写在 JSP 里 —— 这就是 MVC 与 Model1 的本质区别。
+ */
+@WebServlet("/student/list")
+public class StudentListServlet extends HttpServlet {
+
+    @Override
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+
+        // ① 从 ServletContext 取出 Spring 容器（由 web.xml 中的 ContextLoaderListener 启动）
+        WebApplicationContext ctx =
+                WebApplicationContextUtils.getWebApplicationContext(getServletContext());
+
+        // ② 向容器要 Bean —— 不 new，依赖关系由容器装配好
+        StudentService studentService = ctx.getBean("studentService", StudentService.class);
+
+        // ③ 调业务方法拿数据
+        List<Student> students = studentService.listStudents();
+
+        // ④ 把数据放进 request 域，供 JSP 取用
+        req.setAttribute("students", students);
+        req.setAttribute("title", "学生信息管理系统 · Spring 版");
+
+        // ⑤ 转发到 WEB-INF 下的视图（浏览器地址栏不变）
+        req.getRequestDispatcher("/WEB-INF/student/list.jsp").forward(req, resp);
+    }
+}
+
+</script>
+<script type="text/plain" id="src-list.jsp">
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>${title}</title>
+    <style>
+        body{font-family:"Microsoft YaHei",sans-serif;background:#f6f8fa;margin:0;padding:30px;}
+        h2{color:#1f2328;}
+        table{width:100%;border-collapse:collapse;background:#fff;font-size:14px;}
+        th,td{border:1px solid #d0d7de;padding:9px 12px;text-align:center;}
+        th{background:#f6f8fa;}
+        .empty{color:#8b949e;padding:24px;text-align:center;}
+    </style>
+</head>
+<body>
+<h2>👨‍🎓 ${title}</h2>
+<table>
+    <tr>
+        <th>学号</th><th>姓名</th><th>性别</th><th>年龄</th><th>专业</th><th>入学日期</th>
+    </tr>
+    <c:forEach items="${students}" var="s">
+        <tr>
+            <td>${s.id}</td>
+            <td>${s.name}</td>
+            <td>${s.gender}</td>
+            <td>${s.age}</td>
+            <td>${s.major}</td>
+            <td>${s.enrollDate}</td>
+        </tr>
+    </c:forEach>
+</table>
+<c:if test="${empty students}">
+    <div class="empty">暂无学生数据，请先执行 init.sql 初始化数据库。</div>
+</c:if>
+</body>
+</html>
+
+</script>
+<script type="text/plain" id="src-index.jsp">
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%-- 欢迎页：用纯 HTML 的 meta refresh 跳转到 Model2 的列表 Servlet --%>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="refresh" content="0;url=student/list">
+    <title>学生信息管理系统</title>
+</head>
+<body>
+    <p>正在进入学生信息管理系统……</p>
+    <p>如果没有自动跳转，请点击 <a href="student/list">学生列表</a>。</p>
+</body>
+</html>
+
+</script>
+<script type="text/plain" id="src-web.xml">
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee
+                             https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
+         version="6.0">
+
+    <!-- ① Spring 容器启动监听器：Web 应用启动时读取 applicationContext.xml -->
+    <context-param>
+        <param-name>contextConfigLocation</param-name>
+        <param-value>classpath:applicationContext.xml</param-value>
+    </context-param>
+    <listener>
+        <listener-class>org.springframework.web.context.ContextLoaderListener</listener-class>
+    </listener>
+
+    <!-- ② 欢迎页 -->
+    <welcome-file-list>
+        <welcome-file>index.jsp</welcome-file>
+    </welcome-file-list>
+</web-app>
+
+</script>
+
+<!-- 【替换点7】知识点内容区（自动构建） -->
+<script type="text/html" id="kp-spring-deps">
+<div class="kp-def"><b>Maven 依赖（Spring Web 项目）</b>：一个 Spring Web 项目至少需要 5 类依赖：Servlet API、JSP API、JSTL、MySQL 驱动，以及 <b>Spring 核心容器</b>。其中 Servlet/JSP API 由 Tomcat 提供，必须写 <code>provided</code>，否则和容器自带的冲突。</div>
+<h5>📌 为什么用 / 解决什么问题</h5><p>Tomcat 启动时已经带了 Servlet/JSP 的实现，如果项目再把它们打进 war，会出现两个同名 jar 冲突；标 <code>provided</code> 表示"编译时用、打包时不带"。</p>
+<h5>🧩 怎么用</h5><p><code>spring-context</code> 会自动带入 core / beans / aop / expression 等模块；Web 项目还需要 <code>spring-web</code> 提供 <code>ContextLoaderListener</code>。版本统一用 <code>&lt;spring.version&gt;</code> 属性集中管理。</p>
+<div class="warn"><b>⚠️ 易错点：</b><code>jakarta.servlet-api</code> 一定要写 <code>&lt;scope&gt;provided&lt;/scope&gt;</code>，并且要配套 Tomcat 10.1（Jakarta EE 10）；用 Tomcat 9 会因包名仍是 javax 而报 <code>ClassNotFoundException</code>。</div>
+</script>
+<script type="text/html" id="kp-model1">
+<div class="kp-def"><b>Model1 开发模型（JSP + JavaBean）</b>：Model1 是一种"以 JSP 为中心"的早期开发模型：<b>JSP 页面</b>既负责业务处理、又负责页面展示，JavaBean 只用来封装数据。</div>
+<h5>📌 为什么用 / 解决什么问题</h5><p>它出现在 Servlet 与 JSP 刚普及时，好处是<b>结构简单、上手快</b>，小规模页面开发效率高。</p>
+<h5>🧩 怎么用</h5><p>典型写法：在 JSP 里用 <code>&lt;% %&gt;</code> 脚本直接 <code>new StudentDao().findAll()</code> 取数据，再用 <code>&lt;%= %&gt;</code> 输出到 HTML 表格。</p>
+<div class="warn"><b>⚠️ 易错点：</b>缺点很致命：<b>页面里混入大量 Java 逻辑</b>，导致 JSP 臃肿、无法复用、难以测试，前后端也无法分工。规模一大就变成"面条式代码"，因此后来被 Model2 取代。</div>
+</script>
+<script type="text/html" id="kp-model2">
+<div class="kp-def"><b>Model2 开发模型（MVC）</b>：Model2 即 <b>MVC 模式</b>：<b>M</b>odel（JavaBean + DAO）管数据，<b>V</b>iew（JSP）只管展示，<b>C</b>ontroller（Servlet）负责接收请求、调度业务、选择视图。</div>
+<h5>📌 为什么用 / 解决什么问题</h5><p>把"取数据 / 处理逻辑 / 展示页面"三者拆开，各司其职：JSP 不再写 Java 业务代码，控制逻辑集中到 Servlet，代码可复用、可测试、可分工。</p>
+<h5>🧩 怎么用</h5><p>一次请求的流转：浏览器 <code>→</code> Servlet（控制器）<code>→</code> DAO（取数据）<code>→</code> setAttribute 存数据 <code>→</code> forward 到 JSP 展示。</p>
+</script>
+<script type="text/html" id="kp-webapp-context">
+<div class="kp-def"><b>在 Web 应用中启动 Spring 容器</b>：Web 项目里 Spring 容器不是在 main 方法里手动 new 的，而是由 <b>ContextLoaderListener</b> 在应用启动时自动创建，并放入 <b>ServletContext</b> 全局共享。</div>
+<h5>📌 为什么用 / 解决什么问题</h5><p>若在每个 Servlet 里各自 new 一个容器，会产生多份 Bean、重复初始化；交给监听器统一启动，全应用共用一个容器，Bean 单例也才真正"单例"。</p>
+<h5>🧩 怎么用</h5><p>① web.xml 配 <code>&lt;context-param&gt;contextConfigLocation</code> 指向配置文件；② 注册 <code>ContextLoaderListener</code>；③ Servlet 里用 <code>WebApplicationContextUtils.getWebApplicationContext(getServletContext())</code> 取容器，再 <code>getBean(...)</code>。</p>
+</script>
+<script type="text/html" id="kp-spring-overview">
+<div class="kp-def"><b>Spring 框架概述</b>：Spring 是 Java 企业级开发事实上的标准框架，核心是 <b>IoC 容器</b>与 <b>AOP</b> 两大支柱，外加对 Web、数据访问、事务、测试等的整合支持。</div>
+<h5>📌 为什么用 / 解决什么问题</h5><p>传统 Java EE 开发里，对象要自己 new、事务要自己开、依赖散落各处，代码耦合重、难替换、难测试。Spring 用容器统一"创建和管理对象"，把耦合从代码里搬到配置/注解中。</p>
+<h5>🧩 怎么用</h5><p>本项目先从最核心的 <b>IoC/DI</b> 入手：用 XML 与注解两种方式定义 Bean、完成注入，后续课次再进入 Spring MVC（Web 层）与事务（AOP 应用）。</p>
+<table class="kpt"><thead><tr>
+<th>核心概念</th>
+<th>一句话说明</th>
+</tr></thead><tbody>
+<tr><td>IoC（控制反转）</td><td>对象不由程序员 new，改由容器创建并管理，控制权从代码"反转"给容器</td></tr>
+<tr><td>DI（依赖注入）</td><td>容器在创建对象时，把它依赖的其他对象"注入"进来（构造器 / setter / 字段）</td></tr>
+<tr><td>AOP（面向切面）</td><td>把日志、事务等横切关注点抽成"切面"，在不改业务代码的前提下织入</td></tr>
+<tr><td>Bean</td><td>被 Spring 容器创建和管理的对象，是 IoC 的基本单位</td></tr>
+</tbody></table>
+</script>
+<script type="text/html" id="kp-ioc-di">
+<div class="kp-def"><b>控制反转 IoC 与依赖注入 DI</b>：<b>IoC</b>：对象的创建与依赖装配的"控制权"交给容器；<b>DI</b>：容器把对象所需依赖"注入"进来的具体手段。IoC 是思想，DI 是实现。</div>
+<h5>📌 为什么用 / 解决什么问题</h5><p>StudentService 需要 StudentDao，若写成 <code>private StudentDao dao = new StudentDao();</code>，则两者死死绑在一起：换实现、加代理、写单测都得改源码。改成"留一个注入点"，由容器给什么就用什么。</p>
+<h5>🧩 怎么用</h5><p>三种注入方式：<b>构造器注入</b>（推荐，依赖不可变）、<b>setter 注入</b>（XML 常用）、<b>字段注入</b>（<code>@Autowired</code>，书写最简但不易单测）。本项目先演示 setter 与字段注入。</p>
+</script>
+<script type="text/html" id="kp-bean-def">
+<div class="kp-def"><b>Bean 的定义（XML 与注解）</b>：Bean 就是交给 Spring 容器管理的对象。定义一个 Bean 有两种主流方式：<b>XML 的 <code>&lt;bean&gt;</code> 标签</b>，或 <b>注解（@Component/@Service/@Repository/@Controller + @Bean）</b>。</div>
+<h5>🧩 怎么用</h5><p><code>id</code>（或方法名）就是 Bean 在容器中的唯一标识，<code>getBean("studentService")</code> 靠它取对象；不写 id 时默认用类名首字母小写。</p>
+<table class="kpt"><thead><tr>
+<th>方式</th>
+<th>写法</th>
+<th>适用场景</th>
+</tr></thead><tbody>
+<tr><td>XML 配置</td><td><code>&lt;bean id="studentDao" class="..."/&gt;</code></td><td>第三方类、需要集中管理时；老项目常见</td></tr>
+<tr><td> stereotype 注解</td><td><code>@Service</code> <code>@Repository</code> <code>@Controller</code> <code>@Component</code></td><td>自己写的类，配合 @ComponentScan 自动扫描</td></tr>
+<tr><td>@Bean 方法</td><td>配置类中 <code>@Bean public Xxx xxx(){...}</code></td><td>注册第三方库对象，或需要复杂构造逻辑时</td></tr>
+</tbody></table>
+</script>
+<script type="text/html" id="kp-bean-instantiation">
+<div class="kp-def"><b>Bean 的实例化方式</b>：Spring 实例化一个 Bean 有三种方式：<b>构造器实例化</b>（最常用，需无参构造）、<b>静态工厂</b>、<b>实例工厂</b>。</div>
+<h5>🧩 怎么用</h5><p>构造器：<code>&lt;bean class="X"/&gt;</code>（默认反射调用无参构造）；静态工厂：<code>&lt;bean factory-method="getInstance"/&gt;</code>；实例工厂：先造工厂 Bean，再用 <code>factory-bean + factory-method</code>。</p>
+<div class="warn"><b>⚠️ 易错点：</b>目标类<b>必须有无参构造</b>，否则 Spring 反射实例化会抛 <code>NoSuchMethodException</code>；一旦你自己写了带参构造，别忘了把无参构造补回来。</div>
+</script>
+<script type="text/html" id="kp-bean-scope">
+<div class="kp-def"><b>Bean 的作用域（singleton / prototype）</b>：作用域决定"每次向容器要 Bean 时，给的是同一个还是新的"。默认 <b>singleton</b>（容器内唯一实例），另有 <b>prototype</b>（每次 getBean 都新建）。</div>
+<h5>🧩 怎么用</h5><p>XML 用 <code>scope="prototype"</code>，注解用 <code>@Scope("prototype")</code>。测试时可 <code>getBean</code> 两次比较是否 <code>==</code> 来验证。</p>
+<table class="kpt"><thead><tr>
+<th>作用域</th>
+<th>含义</th>
+<th>何时创建</th>
+</tr></thead><tbody>
+<tr><td>singleton（默认）</td><td>整个容器只有一个实例，全局共享</td><td>容器启动时创建（可配 lazy-init 延迟）</td></tr>
+<tr><td>prototype</td><td>每次 getBean 都返回新实例</td><td>每次请求时创建</td></tr>
+<tr><td>request / session</td><td>Web 环境专用，分别对应一次请求 / 一个会话</td><td>按 Web 生命周期创建</td></tr>
+</tbody></table>
+</script>
+<script type="text/html" id="kp-di-setter">
+<div class="kp-def"><b>Setter 注入（XML property）</b>：通过调用 Bean 的 <b>set 方法</b>把依赖塞进去，XML 里用 <code>&lt;property name="属性名"&gt;</code> 描述。</div>
+<h5>🧩 怎么用</h5><p>注入对象用 <code>ref="另一个bean的id"</code>；注入基本值用 <code>value="..."</code>。例：<code>&lt;property name="studentDao" ref="studentDao"/&gt;</code> 会调用 <code>setStudentDao(...)</code>。</p>
+<div class="warn"><b>⚠️ 易错点：</b><code>name</code> 写的是<b>属性名（去掉 set 后首字母小写）</b>，不是字段名也不是方法名；写成 <code>setStudentDao</code> 会报 "Bean property ... is not writable"。</div>
+</script>
+<script type="text/html" id="kp-di-autowired">
+<div class="kp-def"><b>@Autowired / @Resource 注解注入</b>：在字段或 setter 上标 <code>@Autowired</code>，Spring 就会按类型（byType）自动找到匹配的 Bean 注入；<code>@Resource</code> 则是按名字优先（byName）。</div>
+<h5>🧩 怎么用</h5><p><code>@Autowired</code> 加在字段上最简洁；若同类型有多个 Bean，配合 <code>@Qualifier("beanId")</code> 指定用哪一个。</p>
+<div class="warn"><b>⚠️ 易错点：</b><code>@Autowired</code> 需要容器开启注解处理（<code>&lt;context:annotation-config/&gt;</code> 或 <code>@ComponentScan</code>）。纯 XML 容器若没开注解配置，<code>@Autowired</code> 不会生效，字段会是 null。</div>
+</script>
+<script type="text/html" id="kp-component-scan">
+<div class="kp-def"><b>@ComponentScan 与注解装配</b>：<code>@ComponentScan("包名")</code> 让 Spring 扫描指定包及其子包，自动把带 <code>@Component/@Service/@Repository/@Controller</code> 的类注册成 Bean。</div>
+<h5>📌 为什么用 / 解决什么问题</h5><p>省去在 XML 里为每个类手写 <code>&lt;bean&gt;</code>，新增类只要加个注解就被自动管理，适合自己写的、数量较多的业务类。</p>
+<h5>🧩 怎么用</h5><p>配合 <code>@Configuration</code> 配置类使用：<code>new AnnotationConfigApplicationContext(SpringConfig.class)</code> 启动注解容器。<code>@Bean</code> 方法用于注册那些不适合加注解的第三方对象。</p>
+</script>
+<script type="text/html" id="kp-spring-container">
+<div class="kp-def"><b>Spring 容器的两种启动方式</b>：容器是 Bean 的"家"。独立程序用 <code>ClassPathXmlApplicationContext</code>（读 XML）或 <code>AnnotationConfigApplicationContext</code>（读配置类）；Web 项目用 <code>ContextLoaderListener</code>。</div>
+<h5>🧩 怎么用</h5><p><code>new ClassPathXmlApplicationContext("applicationContext.xml")</code> 会读取类路径下的配置并创建所有单例 Bean；用完 <code>ctx.close()</code> 销毁容器、触发 Bean 的销毁方法。</p>
+<div class="tip"><b>💡 提示：</b>XML 容器与注解容器可以混用：<code>&lt;context:component-scan&gt;</code> 能在 XML 里开启扫描，<code>@ImportResource</code> 也能在注解配置里引入 XML。</div>
+</script>
+<script type="text/html" id="kp-dao-layer">
+<div class="kp-def"><b>DAO 分层与职责边界</b>：DAO（Data Access Object，数据访问对象）把"和数据库打交道"的代码集中到一层，对外只暴露方法，不暴露 JDBC 细节。</div>
+<h5>📌 为什么用 / 解决什么问题</h5><p>同一个 <code>findAll()</code> 会被 Model1 的 JSP、Model2 的 Servlet、以及后面的业务层复用；把它单独放一层，改 SQL 只改一处。</p>
+<h5>🧩 怎么用</h5><p>DAO 只做"取/存数据"，不含业务规则（如"年龄必须大于 0"这类校验属于 Service 层）。返回值用实体对象或 List，不把 ResultSet 抛给上层。</p>
+</script>
+<script type="text/html" id="kp-jstl-foreach">
+<div class="kp-def"><b>JSTL &lt;c:forEach&gt; + EL 展示列表</b>：视图层用 <code>&lt;c:forEach items="${students}" var="s"&gt;</code> 遍历集合，循环体内用 <code>${s.name}</code> 取值，替代了 Model1 里的 <code>&lt;% for %&gt;</code> 脚本。</div>
+<div class="warn"><b>⚠️ 易错点：</b>JSP 顶部必须加 <code>&lt;%@ taglib prefix="c" uri="jakarta.tags.core" %&gt;</code>；Tomcat 10 的 JSTL URI 是 <code>jakarta.tags.core</code>，不是老教材的 <code>http://java.sun.com/jsp/jstl/core</code>。</div>
+</script>
+
+<script>
+/* ============================================================
+   配置：教师模式开关（源码级设置，无 UI 开关）
+   教师使用时改为 true 即可复制代码，默认 false 为学生模式
+   ============================================================ */
+const TEACHER_MODE = false;
+// ========== 【版权与水印开关】 ==========
+//   SHOW_COPYRIGHT = true/false  是否显示页脚版权信息条
+//   SHOW_WATERMARK = true/false  是否显示整页斜向水印
+//   COPYRIGHT_TEXT = "..."       版权文字内容（支持HTML）
+//   WATERMARK_TEXT = "..."       水印文字（建议 10~20 字，会平铺整页）
+const SHOW_COPYRIGHT = true;
+const SHOW_WATERMARK = true;
+const COPYRIGHT_TEXT = '© Java Web 应用开发课程 · Spring 模块 · 交互教学课件';  // 【替换点2】页脚版权文字
+const WATERMARK_TEXT = 'Java Web Spring 入门';  // 【替换点3】水印文字（建议10~16字，避免重叠）
+
+
+/* ============================================================
+   课程配置
+   ============================================================ */
+const COURSE = {
+  "title": "第1次课 · JSP开发模型与Spring入门",
+  "subtitle": "学生信息管理系统 · Model1/Model2 + IoC/DI + Bean 装配",
+  "lesson": "第 1 次课（共 4 次课 × 4 课时 × 40 分钟）",
+  "project": "spring-ioc-student",
+  "pkg": "com.example.spring",
+  "port": 8080,
+  "entry": "student/list",
+  "categories": {
+    "base": {
+      "name": "基础语法",
+      "icon": "📘",
+      "color": "#0969da",
+      "bg": "#ddf4ff"
+    },
+    "ioc": {
+      "name": "Spring IoC",
+      "icon": "🍃",
+      "color": "#8250df",
+      "bg": "#fbefff"
+    },
+    "flow": {
+      "name": "流程跳转",
+      "icon": "🔄",
+      "color": "#1a7f37",
+      "bg": "#dafbe1"
+    },
+    "cfg": {
+      "name": "配置/环境",
+      "icon": "⚙️",
+      "color": "#57606a",
+      "bg": "#eaeef2"
+    },
+    "req": {
+      "name": "请求响应",
+      "icon": "📡",
+      "color": "#bc4c00",
+      "bg": "#fff1e5"
+    },
+    "tag": {
+      "name": "标签表达式",
+      "icon": "🏷️",
+      "color": "#bf3989",
+      "bg": "#fff0f6"
+    }
+  },
+  "KPMETA": {
+    "spring-deps": {
+      "title": "Maven 依赖（Spring 全套）",
+      "cat": "cfg"
+    },
+    "model1": {
+      "title": "Model1 开发模型",
+      "cat": "base"
+    },
+    "model2": {
+      "title": "Model2 开发模型（MVC）",
+      "cat": "base"
+    },
+    "spring-overview": {
+      "title": "Spring 框架概述",
+      "cat": "ioc"
+    },
+    "ioc-di": {
+      "title": "控制反转与依赖注入",
+      "cat": "ioc"
+    },
+    "bean-def": {
+      "title": "Bean 的定义",
+      "cat": "ioc"
+    },
+    "bean-instantiation": {
+      "title": "Bean 的实例化方式",
+      "cat": "ioc"
+    },
+    "bean-scope": {
+      "title": "Bean 的作用域",
+      "cat": "ioc"
+    },
+    "di-setter": {
+      "title": "Setter 注入",
+      "cat": "ioc"
+    },
+    "di-autowired": {
+      "title": "@Autowired 注解注入",
+      "cat": "ioc"
+    },
+    "component-scan": {
+      "title": "@ComponentScan 注解装配",
+      "cat": "ioc"
+    },
+    "spring-container": {
+      "title": "Spring 容器的启动方式",
+      "cat": "ioc"
+    },
+    "dao-layer": {
+      "title": "DAO 分层与职责",
+      "cat": "base"
+    },
+    "jstl-foreach": {
+      "title": "&lt;c:forEach&gt; JSTL 遍历",
+      "cat": "tag"
+    },
+    "webapp-context": {
+      "title": "Web 应用启动 Spring 容器",
+      "cat": "req"
+    }
+  },
+  "steps": [
+    {
+      "title": "学习目标",
+      "file": "-",
+      "dur": "",
+      "sub": "JSP 开发模型与 Spring 入门 · 4 课时达成目标",
+      "tpl": "goal"
+    },
+    {
+      "title": "环境与依赖准备",
+      "file": "pom.xml",
+      "dur": "",
+      "sub": "JDK 17 + IDEA 2024.1 + Tomcat 10.1.59 + Maven + MySQL 8.0 + Spring 6.2.18（7 个依赖）",
+      "tpl": "env"
+    },
+    {
+      "title": "项目结构",
+      "file": "spring-ioc-student",
+      "dur": "",
+      "sub": "六层分层架构（含 Model1 / Model2 双演示）",
+      "tpl": "struct"
+    },
+    {
+      "src": "pom.xml",
+      "title": "pom.xml",
+      "file": "pom.xml",
+      "sub": "Maven 坐标 + 7 个依赖（Servlet/JSP/JSTL/MySQL/Spring 核心容器与 Web/annotation-api）",
+      "dur": "9分钟",
+      "marks": [
+        {
+          "k": "spring-deps",
+          "from": "<!-- ⑤ Spring 核心容器",
+          "to": "</dependency>"
+        }
+      ],
+      "kps": [
+        "spring-deps"
+      ]
+    },
+    {
+      "src": "init.sql",
+      "title": "init.sql",
+      "file": "src/main/resources/init.sql",
+      "sub": "建库建表 SQL + 3 条测试数据（四次课共用同一张 student 表）",
+      "dur": "6分钟",
+      "marks": [],
+      "kps": []
+    },
+    {
+      "src": "jdbc.properties",
+      "title": "jdbc.properties",
+      "file": "src/main/resources/jdbc.properties",
+      "sub": "数据库连接四要素独立配置（与上一模块一致）",
+      "dur": "5分钟",
+      "marks": [],
+      "kps": []
+    },
+    {
+      "src": "Student.java",
+      "title": "Student.java",
+      "file": "com/example/spring/entity/Student.java",
+      "sub": "学生实体类（JavaBean 规范：私有字段 + 无参构造 + getter/setter）",
+      "dur": "10分钟",
+      "marks": [],
+      "kps": []
+    },
+    {
+      "src": "JdbcUtil.java",
+      "title": "JdbcUtil.java",
+      "file": "com/example/spring/util/JdbcUtil.java",
+      "sub": "JDBC 工具类（上一模块已学，直接复用：读配置 + 取连接 + 关资源）",
+      "dur": "7分钟",
+      "marks": [],
+      "kps": []
+    },
+    {
+      "src": "StudentDao.java",
+      "title": "StudentDao.java",
+      "file": "com/example/spring/dao/StudentDao.java",
+      "sub": "数据访问层：findAll / findById / insert + 结果集映射（LocalDate 显式转换）",
+      "dur": "16分钟",
+      "marks": [
+        {
+          "k": "dao-layer",
+          "from": "public class StudentDao",
+          "to": "public List<Student> findAll()"
+        },
+        {
+          "k": "dao-layer",
+          "from": "public int insert(Student s)",
+          "to": "Date.valueOf(s.getEnrollDate())"
+        }
+      ],
+      "kps": [
+        "dao-layer"
+      ]
+    },
+    {
+      "src": "model1-list.jsp",
+      "title": "list.jsp",
+      "file": "webapp/model1/list.jsp",
+      "sub": "Model1 演示页：JSP 里直接 new DAO 取数 + 脚本输出，直观感受\"页面混逻辑\"的问题",
+      "dur": "12分钟",
+      "marks": [
+        {
+          "k": "model1",
+          "from": " 【Model1 演示】",
+          "to": "<%= s.getEnrollDate() %>"
+        }
+      ],
+      "kps": [
+        "model1"
+      ]
+    },
+    {
+      "src": "StudentService.java",
+      "title": "StudentService.java",
+      "file": "com/example/spring/service/StudentService.java",
+      "sub": "业务层 Bean：留出注入点，依赖交由 Spring 注入；含 @Service / @Autowired",
+      "dur": "12分钟",
+      "marks": [
+        {
+          "k": "spring-overview",
+          "from": "public class StudentService",
+          "to": "@Autowired"
+        },
+        {
+          "k": "ioc-di",
+          "from": "private StudentDao studentDao;",
+          "to": "this.studentDao = studentDao;"
+        },
+        {
+          "k": "di-autowired",
+          "from": "@Autowired",
+          "to": "private StudentDao studentDao;"
+        }
+      ],
+      "kps": [
+        "spring-overview",
+        "ioc-di",
+        "di-autowired"
+      ]
+    },
+    {
+      "src": "applicationContext.xml",
+      "title": "applicationContext.xml",
+      "file": "src/main/resources/applicationContext.xml",
+      "sub": "XML 装配：studentDao / studentService / 作用域演示（singleton 与 prototype）",
+      "dur": "16分钟",
+      "marks": [
+        {
+          "k": "bean-def",
+          "from": "<!-- ① 数据访问层 Bean",
+          "to": "class=\"com.example.spring.dao.StudentDao\"/>"
+        },
+        {
+          "k": "di-setter",
+          "from": "<!-- ② 业务层 Bean",
+          "to": "<property name=\"studentDao\" ref=\"studentDao\"/>"
+        },
+        {
+          "k": "bean-scope",
+          "from": "<!-- ③ 作用域演示",
+          "to": "scope=\"prototype\"/>"
+        },
+        {
+          "k": "di-setter",
+          "from": "<bean id=\"studentService\"",
+          "to": "</bean>"
+        }
+      ],
+      "kps": [
+        "bean-def",
+        "di-setter",
+        "bean-scope"
+      ]
+    },
+    {
+      "src": "SpringConfig.java",
+      "title": "SpringConfig.java",
+      "file": "com/example/spring/config/SpringConfig.java",
+      "sub": "注解装配：@Configuration + @ComponentScan + @Bean（与 XML 等价，二选一）",
+      "dur": "14分钟",
+      "marks": [
+        {
+          "k": "component-scan",
+          "from": "@Configuration",
+          "to": "@ComponentScan(\"com.example.spring.service\")"
+        },
+        {
+          "k": "bean-instantiation",
+          "from": "@Bean",
+          "to": "return new StudentDao();"
+        },
+        {
+          "k": "bean-scope",
+          "from": "@Scope(\"prototype\")",
+          "to": "return new StudentDao();"
+        }
+      ],
+      "kps": [
+        "component-scan",
+        "bean-instantiation"
+      ]
+    },
+    {
+      "src": "TestSpring.java",
+      "title": "TestSpring.java",
+      "file": "com/example/spring/TestSpring.java",
+      "sub": "容器测试入口：XML 与注解两种启动方式、单例/原型验证、调用业务方法",
+      "dur": "14分钟",
+      "marks": [
+        {
+          "k": "spring-container",
+          "from": "private static void testXml()",
+          "to": "new ClassPathXmlApplicationContext(\"applicationContext.xml\");"
+        },
+        {
+          "k": "spring-container",
+          "from": "private static void testAnnotation()",
+          "to": "new AnnotationConfigApplicationContext(SpringConfig.class);"
+        }
+      ],
+      "kps": [
+        "spring-container"
+      ]
+    },
+    {
+      "src": "StudentListServlet.java",
+      "title": "StudentListServlet.java",
+      "file": "com/example/spring/web/StudentListServlet.java",
+      "sub": "Model2 控制器：从 Spring 容器取 Service → 调业务 → 存 request → 转发视图",
+      "dur": "16分钟",
+      "marks": [
+        {
+          "k": "model2",
+          "from": "public class StudentListServlet",
+          "to": "forward(req, resp);"
+        },
+        {
+          "k": "webapp-context",
+          "from": "WebApplicationContext ctx =",
+          "to": "ctx.getBean(\"studentService\", StudentService.class);"
+        }
+      ],
+      "kps": [
+        "model2",
+        "webapp-context"
+      ]
+    },
+    {
+      "src": "list.jsp",
+      "title": "list.jsp",
+      "file": "webapp/WEB-INF/student/list.jsp",
+      "sub": "Model2 视图：JSTL &lt;c:forEach&gt; + EL 展示列表（JSP 内无 Java 取数逻辑）",
+      "dur": "12分钟",
+      "marks": [
+        {
+          "k": "jstl-foreach",
+          "from": "<c:forEach items=\"${students}\" var=\"s\">",
+          "to": "</c:forEach>"
+        }
+      ],
+      "kps": [
+        "jstl-foreach"
+      ]
+    },
+    {
+      "src": "index.jsp",
+      "title": "index.jsp",
+      "file": "webapp/index.jsp",
+      "sub": "欢迎页：用纯 HTML 的 meta refresh 跳转到 /student/list",
+      "dur": "4分钟",
+      "marks": [],
+      "kps": []
+    },
+    {
+      "src": "web.xml",
+      "title": "web.xml",
+      "file": "webapp/WEB-INF/web.xml",
+      "sub": "web-app 6.0 + ContextLoaderListener 启动 Spring 容器 + 欢迎页",
+      "dur": "10分钟",
+      "marks": [
+        {
+          "k": "webapp-context",
+          "from": "<context-param>",
+          "to": "</listener>"
+        }
+      ],
+      "kps": [
+        "webapp-context"
+      ]
+    },
+    {
+      "title": "课堂验证",
+      "file": "-",
+      "dur": "",
+      "sub": "运行 TestSpring + 启动 Tomcat 验证 Model1/Model2 与容器装配",
+      "tpl": "verify"
+    },
+    {
+      "title": "行业标准与最佳实践",
+      "file": "-",
+      "dur": "",
+      "sub": "Spring 编码规范 / provided 依赖 / 单例无状态",
+      "tpl": "std"
+    },
+    {
+      "title": "课程小结",
+      "file": "-",
+      "dur": "",
+      "sub": "JSP 开发模型 + Spring IoC/DI 重点回顾",
+      "tpl": "summary"
+    }
+  ]
+};
+
+
+/* ============================================================
+   工具函数
+   ============================================================ */
+const state = { step:0, selKp:null };
+const srcCache = {};
+
+function $(id){return document.getElementById(id);}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+function toast(msg, type){
+  const t = $('toast'); t.textContent = msg; t.className = 'toast show ' + (type||'ok');
+  clearTimeout(t._tm); t._tm = setTimeout(()=>{t.className='toast';},2000);
+}
+
+function getSource(id){
+  if(srcCache[id]) return srcCache[id];
+  const el = document.getElementById(id);
+  let raw = el ? el.textContent : '';
+  // 去除首尾空行
+  raw = raw.replace(/<\\\/script>/g,'<\/script>');
+  raw = raw.replace(/\r/g,'').replace(/^\n+/,'').replace(/\n+$/,'');
+  const lines = raw.split('\n');
+  srcCache[id] = lines;
+  return lines;
+}
+
+function copyText(text, btn){
+  if(!TEACHER_MODE){ toast('🔒 学生模式下禁止复制代码，请手动输入以获得最佳学习效果','err'); return; }
+  navigator.clipboard.writeText(text).then(()=>{
+    toast('✅ 代码已复制到剪贴板','ok');
+    if(btn){ const o=btn.textContent; btn.textContent='✅ 已复制'; setTimeout(()=>btn.textContent=o,1200);}
+  }).catch(()=>{
+    // fallback
+    const ta = document.createElement('textarea'); ta.value=text; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+    toast('✅ 代码已复制','ok');
+  });
+}
+
+/* ============================================================
+   语法高亮（自研，白底GitHub Light风格）
+   ============================================================ */
+function hlJava(s, isDir){
+  const KW = ['abstract','assert','boolean','break','byte','case','catch','char','class','const','continue','default','do','double','else','enum','extends','final','finally','float','for','goto','if','implements','import','instanceof','int','interface','long','native','new','package','private','protected','public','return','short','static','strictfp','super','switch','synchronized','this','throw','throws','transient','try','void','volatile','while',
+             'true','false','null',
+             'String','Integer','Boolean','Double','Float','Long','Object','System','out','println','print','request','response','session','application','pageContext','config','out','page','exception'];
+  let out='',buf='',i=0,inStr=null;
+  const flush=()=>{if(buf){out+='<span class="tok-jspcode">'+esc(buf)+'</span>';buf='';}};
+  const flushKw=()=>{
+    if(!buf){return;}
+    if(/^\d/.test(buf)||/^0x[\da-f]+$/i.test(buf)){out+='<span class="tok-num">'+esc(buf)+'</span>';}
+    else if(KW.indexOf(buf)>=0){out+='<span class="tok-kw">'+esc(buf)+'</span>';}
+    else out+='<span class="tok-jspcode">'+esc(buf)+'</span>';
+    buf='';
+  };
+  while(i<s.length){
+    const c=s[i];
+    if(inStr){
+      buf+=c;
+      if(c===inStr&&s[i-1]!=='\\'){flush();inStr=null;}
+      i++;continue;
+    }
+    if(c==='"'||c==="'"){flushKw();buf+=c;inStr=c;i++;continue;}
+    if(c==='/'&&s[i+1]==='/'){flushKw();const e=s.indexOf('\n',i);out+='<span class="tok-cmt">'+esc(e<0?s.slice(i):s.slice(i,e))+'</span>';if(e<0)return out;i=e;continue;}
+    if(c==='/'&&s[i+1]==='*'){flushKw();const e=s.indexOf('*/',i+2);const end=e<0?s.length:e+2;out+='<span class="tok-cmt">'+esc(s.slice(i,end))+'</span>';i=end;continue;}
+    if(/[A-Za-z_$]/.test(c)){buf+=c;i++;continue;}
+    if(/\d/.test(c)&&(!buf||/[\d.]$/.test(buf))){buf+=c;i++;continue;}
+    if(/[\w.]/.test(c)){buf+=c;i++;continue;}
+    flushKw();
+    if(/\s/.test(c)){buf+=c;flush();i++;continue;}
+    out+='<span class="tok-punc">'+esc(c)+'</span>';i++;
+  }
+  if(inStr){out+='<span class="tok-str">'+esc(buf)+'</span>';}else{flushKw();}
+  return out;
+}
+function renderJsp(m){
+  const open=m.slice(0,3); let rest=m.slice(3,-2); if('@!='.indexOf(m[2])>=0){return '<span class="tok-dir">'+esc(open)+'</span>'+hlJava(rest,open==='<%@')+'<span class="tok-dir">%&gt;</span>';}
+  return '<span class="tok-jsp">'+esc(open)+'</span>'+hlJava(rest,false)+'<span class="tok-jsp">%&gt;</span>';
+}
+function renderTag(t){
+  const m=t.match(/^<\/?([a-zA-Z][\w:-]*)/);if(!m)return esc(t);
+  const rest=t.slice(m[0].length);
+  const re2=/("[^"]*"|'[^']*')|([a-zA-Z_:][\w:.-]*)(\s*=\s*)|(\/?>)|(\s+)|([^\s"'>=/]+)/g;
+  let out2='',last=0,mm;
+  while((mm=re2.exec(rest))){
+    out2+=esc(rest.slice(last,mm.index));
+    if(mm[1])out2+='<span class="tok-str">'+esc(mm[1])+'</span>';
+    else if(mm[2])out2+='<span class="tok-attr">'+esc(mm[2])+'</span><span class="tok-punc">'+esc(mm[3])+'</span>';
+    else if(mm[4])out2+='<span class="tok-punc">'+esc(mm[4])+'</span>';
+    else if(mm[5])out2+=mm[5];
+    else out2+=esc(mm[6]);
+    last=re2.lastIndex;
+  }
+  out2+=esc(rest.slice(last));
+  return '<span class="tok-tag">'+esc(m[0])+'</span>'+out2;
+}
+function tokenizeText(text){
+  let html='',buf='',i=0,pending=null;
+  const flush=()=>{if(buf){html+=esc(buf);buf='';}};
+  while(i<text.length){
+    const c=text[i];
+    if(c==='<'&&text.startsWith('<!--',i)){const e=text.indexOf('-->',i+4);const end=e>=0?e+3:text.length;flush();html+='<span class="tok-cmt">'+esc(text.slice(i,end))+'</span>';i=end;continue;}
+    if(c==='<'&&text.startsWith('<%',i)){
+      const e=text.indexOf('%>',i+2);
+      if(e<0){let open='<%',body=text.slice(i+2);if('@!='.indexOf(body[0])>=0){open='<%'+body[0];body=body.slice(1);}flush();const cls=(open==='<%@')?'tok-dir':'tok-jsp';html+='<span class="'+cls+'">'+esc(open)+'</span>'+hlJava(body,open==='<%@');pending={cls,dir:open==='<%@'};i=text.length;continue;}
+      flush();html+=renderJsp(text.slice(i,e+2));i=e+2;continue;
+    }
+    if(c==='$'&&text[i+1]==='{'){const e=text.indexOf('}',i+2);if(e>=0){flush();html+='<span class="tok-el">'+esc(text.slice(i,e+1))+'</span>';i=e+1;continue;}}
+    if(c==='<'&&(text[i+1]==='/'||/[A-Za-z]/.test(text[i+1]||''))){
+      let j=i+1,q=null;while(j<text.length){const ch=text[j];if(q){if(ch===q)q=null;}else if(ch==='"'||ch==="'"){q=ch;}else if(ch==='>'){break;}j++;}
+      if(j<text.length){flush();html+=renderTag(text.slice(i,j+1));i=j+1;continue;}
+    }
+    if(c==='"'||c==="'"){const e=text.indexOf(c,i+1);if(e>=0){flush();html+='<span class="tok-str">'+esc(text.slice(i,e+1))+'</span>';i=e+1;continue;}}
+    buf+=c;i++;
+  }
+  flush();return{html,pending};
+}
+function commentMask(lines){
+  const mask=new Array(lines.length).fill(false);let inC=false;
+  for(let i=0;i<lines.length;i++){const t=lines[i].trim();if(!inC){if(t.indexOf('<%--')===0){inC=true;mask[i]=true;if(t.indexOf('--%>',4)>=0)inC=false;}}else{mask[i]=true;if(t.slice(-4)==='--%>')inC=false;}}
+  return mask;
+}
+function highlightCode(lines){
+  const mask=commentMask(lines);const res=[];const st={open:false,cls:'tok-jsp',dir:false};
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i];
+    if(mask[i]){res.push('<span class="tok-cmt">'+esc(line)+'</span>');continue;}
+    let seg=line,html='';
+    if(st.open){
+      const e=seg.indexOf('%>');
+      if(e>=0){html+='<span class="'+st.cls+'">'+hlJava(seg.slice(0,e),st.dir)+'</span><span class="'+st.cls+'">%&gt;</span>';seg=seg.slice(e+2);st.open=false;}
+      else{html+='<span class="'+st.cls+'">'+hlJava(seg,st.dir)+'</span>';res.push(html||'&nbsp;');continue;}
+    }
+    const r=tokenizeText(seg);html+=r.html;if(r.pending){st.open=true;st.cls=r.pending.cls;st.dir=r.pending.dir;}
+    res.push(html||'&nbsp;');
+  }
+  return res;
+}
+
+/* ============================================================
+   标记解析
+   ============================================================ */
+function resolveMarks(lines, marks){
+  const out=[];
+  (marks||[]).forEach(m=>{
+    let s=-1;for(let i=0;i<lines.length;i++){if(lines[i].indexOf(m.from)>=0){s=i;break;}}
+    if(s<0)return;let e=s;
+    if(m.to){for(let i=s;i<lines.length;i++){if(lines[i].indexOf(m.to)>=0){e=i;break;}}}
+    e+=(m.plus||0);if(e>lines.length-1)e=lines.length-1;
+    out.push({s,e,k:m.k});
+  });
+  return out;
+}
+
+/* ============================================================
+   步骤索引查找
+   ============================================================ */
+function kpStepIndex(kp){
+  const steps=COURSE.steps;
+  for(let i=0;i<steps.length;i++){if(steps[i].type==='code'&&(steps[i].kps||[]).indexOf(kp)>=0)return i;}
+  return -1;
+}
+function kpList(){
+  const seen=[],out=[];
+  COURSE.steps.forEach(s=>{(s.kps||[]).forEach(k=>{if(seen.indexOf(k)<0){seen.push(k);out.push(k);}});});
+  return out;
+}
+
+/* ============================================================
+   渲染步骤轨道
+   ============================================================ */
+function renderRail(){
+  const rail=$('rail');rail.innerHTML='';
+  COURSE.steps.forEach((s,i)=>{
+    const b=document.createElement('button');
+    b.className='stepchip'+(i===state.step?' active':'')+(i<state.step?' done':'');
+    const isCode=s.type==='code';
+    b.innerHTML='<span class="n">'+(i+1)+'</span>'+s.title;
+    b.onclick=()=>{state.step=i;state.selKp=null;render();window.scrollTo({top:0,behavior:'smooth'});};
+    rail.appendChild(b);
+  });
+  const act=rail.querySelector('.active');if(act&&act.scrollIntoView)act.scrollIntoView({block:'nearest',inline:'center'});
+}
+
+/* ============================================================
+   知识点卡片
+   ============================================================ */
+function kpCard(kp){
+  const meta=COURSE.KPMETA[kp];if(!meta)return '';
+  const cat=COURSE.categories[meta.cat];
+  const tpl=$('kp-'+kp);const inner=tpl?tpl.innerHTML:'<p>（未找到该知识点内容）</p>';
+  // 处理相关知识点跳转
+  const wrap=document.createElement('div');wrap.innerHTML=inner;
+  wrap.querySelectorAll('.kplink').forEach(el=>{
+    el.onclick=()=>{const target=el.dataset.jump;const si=kpStepIndex(target);
+      if(si>=0){state.step=si;state.selKp=target;render();setTimeout(()=>{const chip=document.querySelector('.kchip.on');if(chip)chip.scrollIntoView({block:'center',behavior:'smooth'});},60);}};
+  });
+  return '<div class="kpcard"><div class="kpcard-head" style="background:'+cat.bg+'"><span class="ic">'+cat.icon+'</span><span class="tt">'+meta.title+'</span><span class="cat" style="color:'+cat.color+';background:#fff;border:1px solid '+cat.color+'33">'+cat.name+'</span></div><div class="kpcard-body">'+wrap.innerHTML+'</div></div>';
+}
+
+function renderKpPanel(){
+  const body=$('kpBody');const chips=$('kpChips');
+  const st=COURSE.steps[state.step];
+  const kps=st.kps||[];
+  chips.innerHTML=kps.map(k=>{
+    const meta=COURSE.KPMETA[k],cat=COURSE.categories[meta.cat];
+    return '<button class="kchip'+(state.selKp===k?' on':'')+'" data-kp="'+k+'">'+cat.icon+' '+meta.title+'</button>';
+  }).join('');
+  chips.querySelectorAll('.kchip').forEach(b=>{b.onclick=()=>{state.selKp=b.dataset.kp;renderKpPanel();};});
+  const sel=state.selKp;
+  if(sel&&kps.indexOf(sel)>=0){
+    const idx=kps.indexOf(sel);
+    body.innerHTML=kpCard(sel);body.scrollTop=0;
+    $('kpPrev').disabled=false;$('kpNext').disabled=false;
+    $('kpPrev').dataset.idx=idx;$('kpNext').dataset.idx=idx;
+    document.querySelectorAll('.cl.clickable').forEach(el=>{el.classList.toggle('active',(el.dataset.k||'').split(' ').indexOf(sel)>=0);});
+  }else{
+    body.innerHTML='<div class="kp-empty"><span class="big">👈</span>点击左侧<b>带图标的代码行</b><br>这里就会显示对应的完整知识点<br><br><span style="color:#b8c2cf;font-size:12.5px;">也可以点上方标签直接查看</span></div>';
+    $('kpPrev').disabled=true;$('kpNext').disabled=true;
+    document.querySelectorAll('.cl.clickable').forEach(el=>el.classList.remove('active'));
+  }
+}
+
+/* ============================================================
+   渲染代码步骤
+   ============================================================ */
+function renderCodeStep(s,host){
+  const lines=getSource(s.src);const marks=resolveMarks(lines,s.marks);
+  const lineK=lines.map((_,i)=>marks.filter(m=>i>=m.s&&i<=m.e).map(m=>m.k));
+  const htmls=highlightCode(lines);
+  const catsInStep=[];(s.kps||[]).forEach(k=>{const c=COURSE.KPMETA[k].cat;if(catsInStep.indexOf(c)<0)catsInStep.push(c);});
+  const legend=catsInStep.map(c=>{const cat=COURSE.categories[c];return '<span class="lg" style="border-color:'+cat.color+'33"><b>'+cat.icon+'</b>'+cat.name+'</span>';}).join('')+'<span class="lg" style="border-color:#d9e0ea"><b>▎</b>左侧色条 = 该行含知识点</span>';
+
+  let codeHtml='';
+  htmls.forEach((h,i)=>{
+    const ks=lineK[i];const hasK=ks.length>0;
+    const mainCat=hasK?COURSE.KPMETA[ks[0]].cat:'';
+    const icon=hasK?COURSE.categories[mainCat].icon:'';
+    codeHtml+='<div class="cl'+(hasK?' clickable marked k-'+mainCat:'')+'"'+(hasK?' data-k="'+ks.join(' ')+'" data-line="'+(i+1)+'"':'')+'><span class="ic">'+icon+'</span><span class="ln">'+(i+1)+'</span><code class="src">'+h+'</code></div>';
+  });
+
+  const guideHtml=s.guide?('<div class="guide-box"><h4>🧭 本步操作指引</h4><ol>'+s.guide.map(g=>'<li>'+g+'</li>').join('')+'</ol></div>'):'';
+
+  host.innerHTML=
+    '<div class="card"><div class="step-head"><span class="step-kind code">'+s.kind+'</span><div><h2 class="step-title">'+s.title+'</h2><div class="step-sub">'+s.sub+'</div></div><div class="meta"><span class="pill file">📄 '+s.file+'</span><span class="pill time">⏱ '+s.dur+'</span><span class="pill">🧩 '+(s.kps||[]).length+' 个知识点</span></div></div></div>'+
+    '<div class="workbench"><div class="left-col">'+guideHtml+
+      '<div class="code-panel"><div class="code-head"><div class="filedot"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div><div class="code-file">'+s.file+'<small>'+s.fileNote+'</small></div><div class="codeacts"><button class="mini-btn" id="btnCopy"'+(TEACHER_MODE?'':' disabled')+'>📋 复制代码</button><button class="mini-btn" id="btnClear">✖ 取消选中</button></div></div>'+
+      '<div class="legend">'+legend+'</div><div class="code-body" id="codeBody">'+codeHtml+'</div></div></div>'+
+      '<aside class="kp-panel"><div class="kp-head"><span class="t">📖 知识点解析</span><span class="hint">点左侧代码行 → 看完整讲解</span><div class="kp-nav"><button id="kpPrev" disabled>◀ 上一个</button><button id="kpNext" disabled>下一个 ▶</button></div></div><div class="kp-chips" id="kpChips"></div><div class="kp-body" id="kpBody"></div></aside></div>'+
+      navRow();
+
+  host.querySelectorAll('.cl.clickable').forEach(el=>{
+    el.onclick=()=>{const ks=(el.dataset.k||'').split(' ');state.selKp=ks[0];renderKpPanel();if(el.scrollIntoView)el.scrollIntoView({block:'nearest'});};
+  });
+  $('btnClear').onclick=()=>{state.selKp=null;renderKpPanel();};
+  $('btnCopy').onclick=(e)=>{copyText(lines.join('\n'),e.currentTarget);};
+  $('kpPrev').onclick=()=>{const kps=s.kps||[];let i=kps.indexOf(state.selKp);if(i<0)i=0;state.selKp=kps[(i-1+kps.length)%kps.length];renderKpPanel();};
+  $('kpNext').onclick=()=>{const kps=s.kps||[];let i=kps.indexOf(state.selKp);if(i<0)i=-1;state.selKp=kps[(i+1)%kps.length];renderKpPanel();};
+  bindNav();
+  renderKpPanel();
+}
+
+function navRow(){
+  const i=state.step,total=COURSE.steps.length;
+  return '<div class="navrow"><button id="navPrev"'+(i<=0?' disabled':'')+'>◀ 上一步</button><button id="navNext" class="primary"'+(i>=total-1?' disabled':'')+'>下一步 ▶</button></div>';
+}
+function bindNav(){
+  const pv=$('navPrev'),nx=$('navNext');
+  if(pv)pv.onclick=()=>{if(state.step>0){state.step--;state.selKp=null;render();window.scrollTo({top:0,behavior:'smooth'});}};
+  if(nx)nx.onclick=()=>{if(state.step<COURSE.steps.length-1){state.step++;state.selKp=null;render();window.scrollTo({top:0,behavior:'smooth'});}};
+}
+
+/* ============================================================
+   渲染信息步骤
+   ============================================================ */
+function renderInfoStep(s,host){
+  const tpl=$(s.tpl);const inner=tpl?tpl.innerHTML:'<p>内容缺失</p>';
+  host.innerHTML='<div class="card"><div class="step-head"><span class="step-kind '+(s.kind==='环境准备'?'env':s.kind==='行业标准'?'std':'')+'">'+s.kind+'</span><div><h2 class="step-title">'+s.title+'</h2><div class="step-sub">'+s.sub+'</div></div></div><div class="info-section">'+inner+'</div></div>'+navRow();
+  bindNav();
+  if(s.sumGrid){
+    const grid=document.getElementById(s.sumGrid);
+    if(grid){
+      const wrap=grid.previousElementSibling;
+      if(wrap){const h=wrap.querySelector('h4');if(h)h.textContent='📚 本课知识点全景（共 '+kpList().length+' 个，点击卡片可跳回对应代码位置）';}
+      grid.innerHTML=kpList().map(k=>{
+        const meta=COURSE.KPMETA[k],cat=COURSE.categories[meta.cat];
+        return '<div class="kitem" data-kp="'+k+'"><span class="ic">'+cat.icon+'</span><div><div class="kt">'+meta.title+'</div><div class="kc">'+cat.name+' ｜ 位于步骤 '+(kpStepIndex(k)+1)+'</div></div></div>';
+      }).join('');
+      grid.querySelectorAll('.kitem').forEach(el=>{el.onclick=()=>{const kp=el.dataset.kp;const si=kpStepIndex(kp);if(si<0)return;state.step=si;state.selKp=kp;render();setTimeout(()=>{const chip=document.querySelector('.kchip.on');if(chip)chip.scrollIntoView({block:'center',behavior:'smooth'});},60);};});
+    }
+  }
+}
+
+/* ============================================================
+   主渲染
+   ============================================================ */
+function render(){
+  renderRail();
+  const stage=$('stage');
+  const s=COURSE.steps[state.step];
+  if(s.type==='code')renderCodeStep(s,stage);else renderInfoStep(s,stage);
+  // 更新教师模式显示
+  $('tmode').textContent=TEACHER_MODE?'✅ 教师模式：开启':'🛡️ 教师模式：关闭';
+  $('tmode').className='tmode'+(TEACHER_MODE?' on':'');
+  document.body.classList.toggle('student-mode',!TEACHER_MODE);
+}
+
+/* ============================================================
+   学生模式复制拦截
+   ============================================================ */
+document.addEventListener('contextmenu',e=>{if(!TEACHER_MODE){e.preventDefault();toast('🔒 学生模式下禁止右键菜单','warn');}});
+document.addEventListener('dragstart',e=>{if(!TEACHER_MODE)e.preventDefault();});
+document.addEventListener('copy',e=>{if(!TEACHER_MODE){e.preventDefault();toast('🔒 学生模式下禁止复制代码，请手动输入以获得最佳学习效果','err');}});
+document.addEventListener('cut',e=>{if(!TEACHER_MODE)e.preventDefault();});
+document.addEventListener('keydown',e=>{
+  if(TEACHER_MODE)return;
+  const k=e.key.toLowerCase();
+  if((e.ctrlKey||e.metaKey)&&(k==='c'||k==='a'||k==='s'||k==='p'||k==='u')){e.preventDefault();toast('🔒 学生模式下该快捷键已禁用','warn');}
+  if(k==='f12'||(e.ctrlKey&&e.shiftKey&&(k==='i'||k==='j'||k==='c'))){e.preventDefault();toast('🔒 学生模式下禁止打开开发者工具','warn');}
+});
+document.addEventListener('mouseup',()=>{if(!TEACHER_MODE)window.getSelection().removeAllRanges();});
+if(!TEACHER_MODE&&navigator.clipboard){
+  navigator.clipboard.writeText=()=>Promise.reject('student mode');
+}
+
+
+/* ============ 构建注入：兼容补丁 ============ */
+(function(){
+  // 兼容数组三元组 marks [startLine, endLine, kpId] (1-based)
+  var _origResolve = resolveMarks;
+  resolveMarks = function(lines, marks){
+    var arr=[];
+    (marks||[]).forEach(function(m){
+      if(Array.isArray(m)&&m.length>=3){
+        var s=m[0]-1,e=m[1]-1,k=m[2];
+        if(s<0)s=0; if(e>=lines.length)e=lines.length-1;
+        arr.push({s:s,e:e,k:k});
+      } else {
+        var s=-1; for(var i=0;i<lines.length;i++){if(lines[i].indexOf(m.from)>=0){s=i;break;}}
+        if(s<0)return; var e=s;
+        if(m.to){for(var i=s;i<lines.length;i++){if(lines[i].indexOf(m.to)>=0){e=i;break;}}}
+        e+=(m.plus||0); if(e>lines.length-1)e=lines.length-1;
+        arr.push({s:s,e:e,k:m.k});
+      }
+    });
+    return arr;
+  };
+})();
+
+// 补齐步骤字段
+(function(){
+  var FTM={'.xml':'配置文件','.jsp':'JSP 页面','.java':'Java 类','.sql':'SQL 脚本','.properties':'配置文件','.html':'HTML 页面'};
+  var KM={'tpl-goal':'学习目标','tpl-env':'环境准备','tpl-struct':'项目结构','tpl-verify':'效果验证','tpl-std':'编码规范','tpl-summary':'课时小结'};
+  COURSE.steps.forEach(function(s){
+    var isCode=!!s.src;
+    if(!s.type)s.type=isCode?'code':'info';
+    if(isCode){
+      s.kind='代码实操';
+      if(!s.fileNote){var d=s.file.lastIndexOf('.');s.fileNote=d>=0?(FTM[s.file.substring(d)]||'文件'):'';}
+      if(s.src&&s.src.indexOf('src-')!==0)s.src='src-'+s.src;
+      if(!s.sub)s.sub=''; if(!s.dur)s.dur='';
+    }else{
+      if(s.tpl&&s.tpl.indexOf('tpl-')!==0)s.tpl='tpl-'+s.tpl;
+      if(KM[s.tpl])s.kind=KM[s.tpl];
+      if(s.tpl==='tpl-summary')s.sumGrid='sumGrid2';
+    }
+  });
+})();
+
+
+/* ============ 信息步骤模板 ============ */
+</script>
+<script type="text/html" id="tpl-goal">
+
+<h3>🎯 总目标</h3>
+<p>完成 <b>学生信息管理系统（spring-ioc-student）</b>项目：先弄清 <b>JSP 开发模型</b>（Model1 与 Model2）的差别，再把项目交给 <b>Spring 容器</b>管理，用 XML 与注解两种方式定义 Bean、完成依赖注入。</p>
+
+<h3>📌 目标概述</h3>
+<div class="kpi-row">
+  <div class="kpi"><div class="v">4×40 分钟</div><div class="l">共 160 分钟</div></div>
+  <div class="kpi"><div class="v">15 个</div><div class="l">工程文件</div></div>
+  <div class="kpi"><div class="v">7 个</div><div class="l">Maven 依赖</div></div>
+  <div class="kpi"><div class="v">15 个</div><div class="l">核心知识点</div></div>
+</div>
+<ul>
+  <li>能说清 <b>Model1（JSP+JavaBean）</b>与 <b>Model2（MVC）</b>的区别，知道为什么要从 Model1 走向 Model2；</li>
+  <li>理解 <b>Spring 框架概述</b>：IoC 与 AOP 两大核心、Bean 是什么；</li>
+  <li>掌握 <b>Bean 的定义与实例化</b>：XML <code>&lt;bean&gt;</code>、注解、<code>@Bean</code> 三种定义方式，构造器/静态工厂/实例工厂三种实例化；</li>
+  <li>掌握 <b>依赖注入</b>：setter 注入、构造器注入、<code>@Autowired</code> / <code>@Resource</code> 注解注入；</li>
+  <li>会用 <b>ClassPathXmlApplicationContext</b> 与 <b>AnnotationConfigApplicationContext</b> 启动容器并取 Bean；</li>
+  <li>能在 Web 应用中用 <b>ContextLoaderListener</b> 启动 Spring 容器，并让 Servlet 从容器取 Bean。</li>
+</ul>
+
+<h3>🖥️ 最终预览效果</h3>
+<p><b>① 学生列表页 list.jsp：数据由 Spring 容器装配的 Service 提供</b></p>
+<div class="browser-mock">
+  <div class="browser-bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i>
+  <div class="browser-url">http://localhost:8080/spring-ioc-student/student/list</div></div>
+  <div class="browser-body">
+    <div style="font-size:17px;font-weight:700;color:#24292f;margin-bottom:12px;">👨‍🎓 学生信息管理系统 · Spring 版</div>
+    <table style="width:100%;border-collapse:collapse;font-size:13px;">
+      <tr style="background:#f6f8fa;">
+        <th style="border:1px solid #d0d7de;padding:7px;">学号</th>
+        <th style="border:1px solid #d0d7de;padding:7px;">姓名</th>
+        <th style="border:1px solid #d0d7de;padding:7px;">性别</th>
+        <th style="border:1px solid #d0d7de;padding:7px;">年龄</th>
+        <th style="border:1px solid #d0d7de;padding:7px;">专业</th>
+        <th style="border:1px solid #d0d7de;padding:7px;">入学日期</th>
+      </tr>
+      <tr>
+        <td style="border:1px solid #d0d7de;padding:7px;text-align:center;">1</td>
+        <td style="border:1px solid #d0d7de;padding:7px;text-align:center;">张三</td>
+        <td style="border:1px solid #d0d7de;padding:7px;text-align:center;">男</td>
+        <td style="border:1px solid #d0d7de;padding:7px;text-align:center;">20</td>
+        <td style="border:1px solid #d0d7de;padding:7px;text-align:center;">计算机科学与技术</td>
+        <td style="border:1px solid #d0d7de;padding:7px;text-align:center;">2024-09-01</td>
+      </tr>
+      <tr>
+        <td style="border:1px solid #d0d7de;padding:7px;text-align:center;">2</td>
+        <td style="border:1px solid #d0d7de;padding:7px;text-align:center;">李四</td>
+        <td style="border:1px solid #d0d7de;padding:7px;text-align:center;">女</td>
+        <td style="border:1px solid #d0d7de;padding:7px;text-align:center;">19</td>
+        <td style="border:1px solid #d0d7de;padding:7px;text-align:center;">软件工程</td>
+        <td style="border:1px solid #d0d7de;padding:7px;text-align:center;">2025-09-01</td>
+      </tr>
+    </table>
+  </div>
+</div>
+<p style="margin-top:20px;"><b>② 控制台输出：容器启动 → 实例化 Bean → 注入依赖 → 查询结果</b></p>
+<div class="browser-mock">
+  <div class="browser-bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i>
+  <div class="browser-url">TestSpring.main() 控制台</div></div>
+  <div class="browser-body">
+<pre class="kpcode">========== 方式一：XML 装配 ==========
+[StudentService] 无参构造被调用 —— Spring 实例化了这个 Bean
+[StudentService] setStudentDao 被调用 —— 依赖注入完成
+单例验证：s1 == s2 ? true
+prototype 验证：p1 == p2 ? false
+共查询到 3 名学生：
+Student{id=1, name='张三', gender='男', age=20, major='计算机科学与技术', enrollDate=2024-09-01}
+Student{id=2, name='李四', gender='女', age=19, major='软件工程', enrollDate=2025-09-01}
+Student{id=3, name='王五', gender='男', age=21, major='网络工程', enrollDate=2023-09-01}</pre>
+  </div>
+</div>
+
+<h3>✅ 验收清单</h3>
+<ul>
+<li>🔲 <code>TestSpring.main()</code> 能直接运行：控制台依次打印"无参构造被调用""setStudentDao 被调用"，说明容器装配成功；</li>
+<li>🔲 单例验证输出 <code>true</code>、prototype 验证输出 <code>false</code>，说明作用域配置正确；</li>
+<li>🔲 控制台能打印出 3 名学生信息，说明 DAO 与数据库连接正常；</li>
+<li>🔲 访问 <code>http://localhost:8080/spring-ioc-student/model1/list.jsp</code> 能看到 Model1 版列表；</li>
+<li>🔲 访问 <code>http://localhost:8080/spring-ioc-student/</code> 自动跳到 <code>/student/list</code>，显示 Spring 版列表；</li>
+<li>🔲 直接访问 <code>/WEB-INF/student/list.jsp</code> 返回 404，说明视图受保护。</li>
+</ul>
+
+</script>
+<script type="text/html" id="tpl-env">
+
+<h3>🧰 环境准备概要</h3>
+<p>本课沿用 <b>JDK 17 + IDEA 2024.1 + Tomcat 10.1 + Maven + MySQL 8.0</b> 的稳定组合，统一使用 <b>Jakarta EE 10</b>（jakarta.*）命名空间。这一课开始引入 <b>Spring Framework 6.2.x</b>，它要求 JDK 17 及以上。开工前先确认环境就绪，再把依赖坐标复制进 pom.xml。</p>
+
+<h3>🛠️ 开发环境要求</h3>
+<table class="envt">
+<tr><th>组件</th><th>版本</th><th>说明</th></tr>
+<tr><td>JDK</td><td><b>17 LTS</b></td><td>Spring 6.x 最低要求 JDK 17</td></tr>
+<tr><td>IDE</td><td><b>IntelliJ IDEA 2024.1</b></td><td>Ultimate / Community 均可</td></tr>
+<tr><td>Tomcat</td><td><b>10.1.59</b></td><td>Jakarta EE 10，包名 jakarta.*，不能用 Tomcat 9</td></tr>
+<tr><td>Maven</td><td><b>3.9+</b></td><td>IDEA 内置即可</td></tr>
+<tr><td>MySQL</td><td><b>8.0.x</b></td><td>驱动类 com.mysql.cj.jdbc.Driver，字符集 utf8mb4</td></tr>
+<tr><td>Spring Framework</td><td><b>6.2.18</b></td><td>Spring 6.2.x 稳定线，兼容 Tomcat 10.1</td></tr>
+</table>
+
+<h3>📦 Maven 依赖坐标（pom.xml 共 7 个）</h3>
+<p>把下面 7 个依赖复制进 pom.xml 的 &lt;dependencies&gt; 中。其中 ①②⑦ 由 Tomcat 提供，必须写 provided：</p>
+<pre class="kpcode"><span class="c-cmt">&lt;!-- ① Servlet 6.0 API --&gt;</span>
+<span class="c-tag">&lt;dependency&gt;</span>
+  <span class="c-tag">&lt;groupId&gt;</span>jakarta.servlet<span class="c-tag">&lt;/groupId&gt;</span>
+  <span class="c-tag">&lt;artifactId&gt;</span>jakarta.servlet-api<span class="c-tag">&lt;/artifactId&gt;</span>
+  <span class="c-tag">&lt;version&gt;</span>6.0.0<span class="c-tag">&lt;/version&gt;</span>
+  <span class="c-tag">&lt;scope&gt;</span>provided<span class="c-tag">&lt;/scope&gt;</span>
+<span class="c-tag">&lt;/dependency&gt;</span>
+
+<span class="c-cmt">&lt;!-- ② JSP 3.1 API --&gt;</span>
+<span class="c-tag">&lt;dependency&gt;</span>
+  <span class="c-tag">&lt;groupId&gt;</span>jakarta.servlet.jsp<span class="c-tag">&lt;/groupId&gt;</span>
+  <span class="c-tag">&lt;artifactId&gt;</span>jakarta.servlet.jsp-api<span class="c-tag">&lt;/artifactId&gt;</span>
+  <span class="c-tag">&lt;version&gt;</span>3.1.1<span class="c-tag">&lt;/version&gt;</span>
+  <span class="c-tag">&lt;scope&gt;</span>provided<span class="c-tag">&lt;/scope&gt;</span>
+<span class="c-tag">&lt;/dependency&gt;</span>
+
+<span class="c-cmt">&lt;!-- ③④ JSTL 3.0 API 与实现 --&gt;</span>
+<span class="c-tag">&lt;dependency&gt;</span>
+  <span class="c-tag">&lt;groupId&gt;</span>jakarta.servlet.jsp.jstl<span class="c-tag">&lt;/groupId&gt;</span>
+  <span class="c-tag">&lt;artifactId&gt;</span>jakarta.servlet.jsp.jstl-api<span class="c-tag">&lt;/artifactId&gt;</span>
+  <span class="c-tag">&lt;version&gt;</span>3.0.0<span class="c-tag">&lt;/version&gt;</span>
+<span class="c-tag">&lt;/dependency&gt;</span>
+<span class="c-tag">&lt;dependency&gt;</span>
+  <span class="c-tag">&lt;groupId&gt;</span>org.glassfish.web<span class="c-tag">&lt;/groupId&gt;</span>
+  <span class="c-tag">&lt;artifactId&gt;</span>jakarta.servlet.jsp.jstl<span class="c-tag">&lt;/artifactId&gt;</span>
+  <span class="c-tag">&lt;version&gt;</span>3.0.1<span class="c-tag">&lt;/version&gt;</span>
+<span class="c-tag">&lt;/dependency&gt;</span>
+
+<span class="c-cmt">&lt;!-- ⑤ MySQL 8.x 驱动 --&gt;</span>
+<span class="c-tag">&lt;dependency&gt;</span>
+  <span class="c-tag">&lt;groupId&gt;</span>com.mysql<span class="c-tag">&lt;/groupId&gt;</span>
+  <span class="c-tag">&lt;artifactId&gt;</span>mysql-connector-j<span class="c-tag">&lt;/artifactId&gt;</span>
+  <span class="c-tag">&lt;version&gt;</span>8.0.33<span class="c-tag">&lt;/version&gt;</span>
+<span class="c-tag">&lt;/dependency&gt;</span>
+
+<span class="c-cmt">&lt;!-- ⑥ Spring 核心容器 + Web --&gt;</span>
+<span class="c-tag">&lt;dependency&gt;</span>
+  <span class="c-tag">&lt;groupId&gt;</span>org.springframework<span class="c-tag">&lt;/groupId&gt;</span>
+  <span class="c-tag">&lt;artifactId&gt;</span>spring-context<span class="c-tag">&lt;/artifactId&gt;</span>
+  <span class="c-tag">&lt;version&gt;</span>6.2.18<span class="c-tag">&lt;/version&gt;</span>
+<span class="c-tag">&lt;/dependency&gt;</span>
+<span class="c-tag">&lt;dependency&gt;</span>
+  <span class="c-tag">&lt;groupId&gt;</span>org.springframework<span class="c-tag">&lt;/groupId&gt;</span>
+  <span class="c-tag">&lt;artifactId&gt;</span>spring-web<span class="c-tag">&lt;/artifactId&gt;</span>
+  <span class="c-tag">&lt;version&gt;</span>6.2.18<span class="c-tag">&lt;/version&gt;</span>
+<span class="c-tag">&lt;/dependency&gt;</span>
+
+<span class="c-cmt">&lt;!-- ⑦ jakarta.annotation-api（提供 @Resource） --&gt;</span>
+<span class="c-tag">&lt;dependency&gt;</span>
+  <span class="c-tag">&lt;groupId&gt;</span>jakarta.annotation<span class="c-tag">&lt;/groupId&gt;</span>
+  <span class="c-tag">&lt;artifactId&gt;</span>jakarta.annotation-api<span class="c-tag">&lt;/artifactId&gt;</span>
+  <span class="c-tag">&lt;version&gt;</span>2.1.1<span class="c-tag">&lt;/version&gt;</span>
+  <span class="c-tag">&lt;scope&gt;</span>provided<span class="c-tag">&lt;/scope&gt;</span>
+<span class="c-tag">&lt;/dependency&gt;</span></pre>
+
+<div class="warn"><b>⚠️ Spring 6.x 的三个硬性要求：</b>
+<ul>
+<li>JDK 必须 <b>17 或更高</b>（Spring 6 起基线为 JDK 17）；</li>
+<li>Web 容器必须是 <b>Tomcat 10.1+</b>（Jakarta EE 9+），package 用 <b>jakarta.*</b>；</li>
+<li>若用 Tomcat 9（javax.*），启动会报 <code>ClassNotFoundException: jakarta.servlet.http.HttpServlet</code>，必须换容器而<b>不是</b>改回 javax。</li>
+</ul></div>
+
+</script>
+<script type="text/html" id="tpl-struct">
+
+<h2 style="margin:0 0 12px;color:#0969da;">📁 学生信息管理系统（spring-ioc-student）项目结构</h2>
+<p style="line-height:1.8;color:#57606a;margin:0 0 14px;">标准 <b>Maven Web</b> 目录布局，按 <b>entity / util / dao / service / web / config</b> 分包；JSP 视图放 <code>WEB-INF/student/</code> 下做访问保护，Model1 演示页单独放 <code>model1/</code>。</p>
+
+<div class="tree">
+<span class="dir">spring-ioc-student/</span>
+├── <span class="file">pom.xml</span>                            <span class="note"># Maven 依赖配置（7 个）</span>
+└── <span class="dir">src/main/</span>
+    ├── <span class="dir">java/com/example/spring/</span>
+    │   ├── <span class="dir">entity/</span>
+    │   │   └── <span class="file">Student.java</span>            <span class="note"># 学生实体类（JavaBean）</span>
+    │   ├── <span class="dir">util/</span>
+    │   │   └── <span class="file">JdbcUtil.java</span>           <span class="note"># JDBC 工具类（连接 / 关闭）</span>
+    │   ├── <span class="dir">dao/</span>
+    │   │   └── <span class="file">StudentDao.java</span>          <span class="note"># 数据访问层（findAll / findById / insert）</span>
+    │   ├── <span class="dir">service/</span>
+    │   │   └── <span class="file">StudentService.java</span>      <span class="note"># 业务层 Bean（依赖注入目标）</span>
+    │   ├── <span class="dir">web/</span>
+    │   │   └── <span class="file">StudentListServlet.java</span>  <span class="note"># Model2 控制器</span>
+    │   ├── <span class="dir">config/</span>
+    │   │   └── <span class="file">SpringConfig.java</span>        <span class="note"># 注解配置类（@Configuration）</span>
+    │   └── <span class="file">TestSpring.java</span>              <span class="note"># 容器测试入口（main 方法）</span>
+    ├── <span class="dir">resources/</span>
+    │   ├── <span class="file">applicationContext.xml</span>       <span class="note"># Spring XML 装配配置</span>
+    │   ├── <span class="file">jdbc.properties</span>              <span class="note"># 数据库连接四要素</span>
+    │   └── <span class="file">init.sql</span>                     <span class="note"># 建库建表测试数据脚本</span>
+    └── <span class="dir">webapp/</span>
+        ├── <span class="file">index.jsp</span>                      <span class="note"># 欢迎页（纯 HTML 跳转）</span>
+        ├── <span class="dir">model1/</span>
+        │   └── <span class="file">list.jsp</span>                 <span class="note"># Model1 演示页（JSP 直连 DAO）</span>
+        └── <span class="dir">WEB-INF/</span>
+            ├── <span class="file">web.xml</span>                  <span class="note"># web-app 6.0 部署描述</span>
+            └── <span class="dir">student/</span>
+                └── <span class="file">list.jsp</span>             <span class="note"># Model2 视图（受 WEB-INF 保护）</span>
+</div>
+
+<div class="tip" style="margin-top:14px;"><b>💡 为什么 Model1 页面放 model1/ 而 Model2 视图放 WEB-INF/student/？</b>
+Model1 页面是"反面教材"，就是要让浏览器能直接打开、直观看到 JSP 里混着 Java 脚本的臃肿写法；而 Model2 的视图必须受 <code>WEB-INF</code> 保护，强制经过 Servlet（先查数据）才能访问。</div>
+
+<h3 style="color:#0969da;margin-top:20px;">🏗️ 分层与职责</h3>
+<table class="envt">
+<tr><th>分层</th><th>包 / 目录</th><th>职责</th></tr>
+<tr><td>entity 实体层</td><td><code>com.example.spring.entity</code></td><td>JavaBean，封装一条学生记录</td></tr>
+<tr><td>util 工具层</td><td><code>com.example.spring.util</code></td><td>JdbcUtil，封装连接获取 / 资源关闭</td></tr>
+<tr><td>dao 数据层</td><td><code>com.example.spring.dao</code></td><td>StudentDao，写 SQL、管数据访问</td></tr>
+<tr><td>service 业务层</td><td><code>com.example.spring.service</code></td><td>StudentService，业务规则；<b>由 Spring 管理</b></td></tr>
+<tr><td>web 控制层</td><td><code>com.example.spring.web</code></td><td>Servlet，接请求 → 调 Service → 转发</td></tr>
+<tr><td>config 配置层</td><td><code>com.example.spring.config</code></td><td>SpringConfig，注解方式装配 Bean</td></tr>
+<tr><td>视图层</td><td><code>WEB-INF/student/*.jsp</code></td><td>只展示数据，不写业务逻辑</td></tr>
+</table>
+
+<h3 style="color:#0969da;margin-top:20px;">⚠️ 注意事项</h3>
+<ul>
+<li>Java 类必须放在 <b>src/main/java</b> 下，包名与目录结构严格一致；</li>
+<li><b>applicationContext.xml</b> 放在 <b>src/main/resources</b> 下，才是类路径根，才能用 <code>classpath:applicationContext.xml</code> 读到；</li>
+<li>Model2 的 JSP 全部放在 <b>webapp/WEB-INF/student/</b> 下，只能通过 Servlet 转发访问。</li>
+</ul>
+
+</script>
+<script type="text/html" id="tpl-verify">
+
+<h3>🧪 效果验证与测试用例</h3>
+<p>代码写完后，先在 IDEA 里直接运行 <code>TestSpring</code>，再启动 Tomcat 验证页面。</p>
+
+<h4>① 容器装配验证（TestSpring 控制台）</h4>
+<p>运行 <code>TestSpring.main()</code>，控制台必须按顺序出现下面的输出，说明"实例化 → 注入 → 调用"整条链路通了：</p>
+<pre class="kpcode">========== 方式一：XML 装配 ==========
+[StudentService] 无参构造被调用 —— Spring 实例化了这个 Bean
+[StudentService] setStudentDao 被调用 —— 依赖注入完成
+单例验证：s1 == s2 ? true
+prototype 验证：p1 == p2 ? false
+共查询到 3 名学生：
+Student{id=1, name='张三', ...}</pre>
+<div class="tip"><b>💡 判断口诀：</b>看到"无参构造被调用"= 容器实例化成功；看到"setStudentDao 被调用"= 依赖注入成功；看到 3 条学生数据 = DAO 与数据库都正常。</div>
+
+<h4>② Model1 与 Model2 对比验证</h4>
+<table class="envt">
+<tr><th>测试场景</th><th>操作</th><th>预期结果</th></tr>
+<tr><td>Model1 页面</td><td>访问 <code>/spring-ioc-student/model1/list.jsp</code></td><td>能看到学生表格，但 JSP 里是 <code>&lt;% for %&gt;</code> 脚本在取数、展示</td></tr>
+<tr><td>Model2 页面</td><td>访问 <code>/spring-ioc-student/</code>（自动跳转）</td><td>地址栏显示 <code>/student/list</code>，页面用 JSTL 展示，JSP 内没有 Java 取数逻辑</td></tr>
+<tr><td>视图保护</td><td>直接访问 <code>/WEB-INF/student/list.jsp</code></td><td>返回 404（WEB-INF 保护生效）</td></tr>
+</table>
+
+<h4>③ Bean 作用域验证</h4>
+<ul>
+<li>singleton：<code>ctx.getBean("studentService")</code> 取两次，引用相等（<code>==</code> 为 true）；</li>
+<li>prototype：<code>ctx.getBean("prototypeDao")</code> 取两次，引用不等（<code>==</code> 为 false）。</li>
+</ul>
+
+<h4>④ 依赖注入方式验证</h4>
+<table class="envt">
+<tr><th>场景</th><th>观察点</th><th>预期结果</th></tr>
+<tr><td>XML setter 注入</td><td>控制台是否打印 "setStudentDao 被调用"</td><td>打印，说明 <code>&lt;property&gt;</code> 生效</td></tr>
+<tr><td>注解注入</td><td>注解容器下 <code>listStudents()</code> 是否返回数据</td><td>返回 3 条，说明 <code>@Autowired</code> 与 <code>@ComponentScan</code> 生效</td></tr>
+</table>
+
+<h4>⑤ 常见失败现象速查</h4>
+<ul>
+<li>控制台报 <code>ClassNotFoundException: org.springframework...</code> → 依赖没下载全，检查 pom 的 spring-context / spring-web；</li>
+<li>报 <code>NoSuchMethodException: &lt;init&gt;()</code> → 目标类缺无参构造，补回来；</li>
+<li>Servlet 里 <code>getBean</code> 得到 null → web.xml 里忘了配 ContextLoaderListener，或容器未启动。</li>
+</ul>
+
+</script>
+<script type="text/html" id="tpl-std">
+
+<h3>📐 编码规范与易错点</h3>
+
+<h4>一、Spring 工程编码规范</h4>
+<table class="envt">
+<tr><th>规范项</th><th>正确示例</th><th>错误示例</th></tr>
+<tr><td>Bean 命名</td><td><code>studentDao</code>、<code>studentService</code>（首字母小写）</td><td><code>StudentDao</code>、<code>dao1</code></td></tr>
+<tr><td>配置文件名</td><td><code>applicationContext.xml</code></td><td><code>spring.xml</code> 随手起名（团队不统一）</td></tr>
+<tr><td>导包</td><td><code>org.springframework.context...</code></td><td>混用 <code>javax.*</code> 与 <code>jakarta.*</code></td></tr>
+<tr><td>分层调用</td><td>Servlet → Service → DAO</td><td>Servlet 直接调 DAO，跨层</td></tr>
+<tr><td>实体类</td><td>私有字段 + 无参构造 + getter/setter</td><td>字段公有、无无参构造</td></tr>
+</table>
+
+<h4>二、8 个高频错误（课堂统计 Top 8）</h4>
+<div class="err-list">
+<div class="err-item">
+<span class="err-no">1</span>
+<div><b>忘了写无参构造导致实例化失败</b><br>
+<span class="err-why">原因：类里只写了带参构造，Java 就不再生成默认无参构造，Spring 反射实例化时抛 <code>NoSuchMethodException</code>。</span><br>
+<span class="err-fix">✅ 修复：手动补上 <code>public Xxx(){}</code>。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">2</span>
+<div><b>&lt;property name&gt; 写成了方法名</b><br>
+<span class="err-why">原因：<code>name</code> 要填属性名（首字母小写），填 <code>setStudentDao</code> 会报 "Bean property ... is not writable"。</span><br>
+<span class="err-fix">✅ 修复：<code>&lt;property name="studentDao" ref="studentDao"/&gt;</code>。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">3</span>
+<div><b>ref 指向了不存在的 Bean id</b><br>
+<span class="err-why">原因：<code>ref="studentdao"</code> 大小写不一致，容器启动报 <code>NoSuchBeanDefinitionException</code>。</span><br>
+<span class="err-fix">✅ 修复：<code>ref</code> 的值必须与目标 <code>&lt;bean id&gt;</code> 逐字一致。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">4</span>
+<div><b>纯 XML 容器里 @Autowired 不生效</b><br>
+<span class="err-why">原因：XML 容器默认不处理注解，没开 <code>&lt;context:annotation-config/&gt;</code> 时 <code>@Autowired</code> 字段一直是 null。</span><br>
+<span class="err-fix">✅ 修复：XML 里加 <code>&lt;context:annotation-config/&gt;</code>，或直接改用注解容器。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">5</span>
+<div><b>applicationContext.xml 放错位置读不到</b><br>
+<span class="err-why">原因：放到 webapp/WEB-INF 下，<code>classpath:</code> 前缀读不到，启动即报 FileNotFound。</span><br>
+<span class="err-fix">✅ 修复：放到 <b>src/main/resources</b> 下，用 <code>classpath:applicationContext.xml</code> 访问。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">6</span>
+<div><b>Spring 6 用了 javax.servlet</b><br>
+<span class="err-why">原因：Spring 6 起全面转向 Jakarta EE 9+，Web 相关 API 均为 <code>jakarta.servlet.*</code>。</span><br>
+<span class="err-fix">✅ 修复：导包用 <code>jakarta.servlet.*</code>，容器用 Tomcat 10.1+。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">7</span>
+<div><b>把 JSP 放在 webapp 根目录被直接访问</b><br>
+<span class="err-why">原因：浏览器可直接打开 JSP，绕过 Servlet，数据为空甚至报错。</span><br>
+<span class="err-fix">✅ 修复：Model2 视图放 <b>WEB-INF</b> 下，只能经转发访问。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">8</span>
+<div><b>单例 Bean 里存可变状态</b><br>
+<span class="err-why">原因：singleton Bean 全局只有一个实例，若用成员变量保存"当前用户/当前请求"数据，多线程会互相覆盖。</span><br>
+<span class="err-fix">✅ 修复：单例 Bean 保持无状态，请求数据放方法参数或 <code>ThreadLocal</code>。</span></div>
+</div>
+</div>
+
+</script>
+<script type="text/html" id="tpl-summary">
+
+<h3>📚 知识点全景地图</h3>
+<p style="margin-bottom:12px;">本次课按代码出现顺序，共涉及 <b>15</b> 个知识点。点击任一卡片可直接跳转到对应代码行查看讲解：</p>
+<div class="sumgrid" id="sumGrid2"></div>
+
+<h3 style="margin-top:34px;">🧠 详细分类总结</h3>
+
+<div class="summary-grid">
+<div class="sum-card">
+<h4>🧩 JSP 开发模型</h4>
+<ul>
+<li><b>Model1（JSP+JavaBean）</b>：JSP 同时承担控制与显示，脚本里直接 new DAO 取数 —— 简单但臃肿、难维护；</li>
+<li><b>Model2（MVC）</b>：Servlet 当控制器，JSP 只当视图，DAO/实体承载数据 —— 职责分离、可复用；</li>
+<li><b>核心差别</b>：Model1 的"逻辑"写在页面上，Model2 的"逻辑"写在 Servlet 里，JSP 里不再有取数代码。</li>
+</ul>
+</div>
+
+<div class="sum-card">
+<h4>🍃 Spring 框架概述</h4>
+<ul>
+<li><b>IoC（控制反转）</b>：对象交给容器创建与管理，控制权反转给容器；</li>
+<li><b>DI（依赖注入）</b>：容器把依赖注入对象，方式有构造器 / setter / 字段；</li>
+<li><b>AOP（面向切面）</b>：把日志、事务等横切逻辑抽成切面，后续课次结合事务再展开；</li>
+<li><b>Bean</b>：被容器管理的对象，IoC 的基本单位。</li>
+</ul>
+</div>
+
+<div class="sum-card">
+<h4>📦 Bean 的定义与实例化</h4>
+<ul>
+<li><b>三种定义方式</b>：XML <code>&lt;bean&gt;</code>、stereotype 注解（@Service/@Repository…）、配置类 <code>@Bean</code> 方法；</li>
+<li><b>三种实例化</b>：构造器（默认，需无参构造）、静态工厂、实例工厂；</li>
+<li><b>作用域</b>：singleton（默认，容器唯一）、prototype（每次新建）、request / session（Web）；</li>
+<li><b>生命周期</b>：实例化 → 属性注入 → init 方法 → 使用 → destroy 方法。</li>
+</ul>
+</div>
+
+<div class="sum-card">
+<h4>💉 依赖注入（DI）</h4>
+<ul>
+<li><b>构造器注入</b>：依赖不可变，推荐；Spring 4.3+ 单构造器可省略 @Autowired；</li>
+<li><b>setter 注入</b>：XML <code>&lt;property name ref&gt;</code>，本项目 XML 演示用的方式；</li>
+<li><b>注解注入</b>：<code>@Autowired</code> 按类型、<code>@Resource</code> 按名字、<code>@Qualifier</code> 指定 Bean；</li>
+<li><b>生效前提</b>：注解注入需要容器开启注解处理（@ComponentScan 或 annotation-config）。</li>
+</ul>
+</div>
+
+<div class="sum-card">
+<h4>⚙️ 容器与装配</h4>
+<ul>
+<li><b>ClassPathXmlApplicationContext</b>：读 XML 配置启动容器，main 方法即可用；</li>
+<li><b>AnnotationConfigApplicationContext</b>：读 <code>@Configuration</code> 类启动容器；</li>
+<li><b>@ComponentScan</b>：自动扫描包内带注解的类注册为 Bean；</li>
+<li><b>Web 环境</b>：<code>ContextLoaderListener</code> 启动容器并放入 ServletContext，Servlet 用 <code>WebApplicationContextUtils</code> 取用。</li>
+</ul>
+</div>
+
+<div class="sum-card">
+<h4>🏗️ 工程实践</h4>
+<ul>
+<li><b>分层边界</b>：DAO 只做数据访问、Service 写业务规则、Servlet 管调度、JSP 只展示；</li>
+<li><b>配置集中</b>：连接四要素写 <code>jdbc.properties</code>，容器装配写 <code>applicationContext.xml</code>；</li>
+<li><b>provided 依赖</b>：Servlet / JSP / annotation-api 由 Tomcat 提供，避免与容器冲突；</li>
+<li><b>无状态单例</b>：单例 Bean 不要用成员变量保存请求级数据。</li>
+</ul>
+</div>
+</div>
+
+<h3 style="margin-top:30px;">💪 学完本次课你已经掌握了</h3>
+<ul>
+<li>能用一句话说清 Model1 与 Model2 的差别，并指出 Model1 页面臃肿在哪里；</li>
+<li>能独立写出 XML 装配与注解装配两套配置，并解释"控制反转"到底反转了什么；</li>
+<li>能解释 setter 注入与 <code>@Autowired</code> 注入的执行时机，知道为什么 setter 注入会打印日志；</li>
+<li>能在 Web 应用中用 ContextLoaderListener 启动 Spring 容器，并让 Servlet 从容器取 Service。</li>
+</ul>
+<p style="margin-top:14px;color:#57606a;">➡️ 下一次课：把 Servlet 控制器替换成 <b>Spring MVC</b>，进入请求映射、DispatcherServlet 与执行流程。</p>
+
+</script>
+
+<script>
+
+function installWatermarkAndCopyright(){
+  var watermark = document.getElementById('__wm__');
+  var copyright = document.getElementById('__cr__');
+
+  // ============ 水印（浅灰色fixed铺满视口，随滚动始终可见，不依赖页面高度）============
+  if (typeof SHOW_WATERMARK !== 'undefined' && SHOW_WATERMARK) {
+    if (watermark) watermark.remove();
+    watermark = document.createElement('div');
+    watermark.id = '__wm__';
+    document.body.appendChild(watermark);
+
+    var text = (typeof WATERMARK_TEXT !== 'undefined') ? WATERMARK_TEXT : '';
+    var fontSize = 16;
+    var ls = 2;
+    // 用隐藏探针实测文字像素宽度，避免按字数估算偏差导致长文字重叠
+    var probe = document.createElement('span');
+    probe.textContent = text;
+    probe.style.cssText = 'position:absolute;left:-99999px;top:-99999px;visibility:hidden;white-space:nowrap;'
+      + 'font-size:' + fontSize + 'px;letter-spacing:' + ls + 'px;font-weight:400;';
+    document.body.appendChild(probe);
+    var textPixelWidth = probe.offsetWidth || (text.length || 10) * (fontSize + ls);
+    document.body.removeChild(probe);
+    var textPixelHeight = Math.ceil(fontSize * 1.5);
+    var rad = 25 * Math.PI / 180;
+    var spanW = textPixelWidth * Math.cos(rad) + textPixelHeight * Math.sin(rad);
+    var spanH = textPixelWidth * Math.sin(rad) + textPixelHeight * Math.cos(rad);
+    var stepX = Math.ceil(spanW * 1.25) + 20;
+    var stepY = Math.ceil(spanH * 1.35) + 24;
+    var vw = window.innerWidth;
+    var vh = window.innerHeight;
+    // 多铺一圈，视口滚动resize时不出现空白
+    var cols = Math.ceil(vw / stepX) + 3;
+    var rows = Math.ceil(vh / stepY) + 3;
+
+    watermark.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9998;pointer-events:none;overflow:hidden;';
+    var frag = document.createDocumentFragment();
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        var t = document.createElement('span');
+        t.textContent = text;
+        // 奇数行错开半个步长，形成菱形交错
+        var offsetX = (r % 2 === 0) ? 0 : stepX / 2;
+        t.style.cssText = 'position:absolute;'
+          + 'left:' + (c * stepX + offsetX - stepX) + 'px;'
+          + 'top:'  + (r * stepY - stepY) + 'px;'
+          + 'font-size:' + fontSize + 'px;'
+          + 'color:#a8a8a8;'                  // 浅灰色
+          + 'opacity:0.11;'                   // 极淡，仅隐约可见
+          + 'font-weight:400;'
+          + 'letter-spacing:2px;'
+          + 'white-space:nowrap;'
+          + 'transform:rotate(-25deg);'
+          + 'transform-origin:left top;'
+          + 'user-select:none;';
+        frag.appendChild(t);
+      }
+    }
+    watermark.appendChild(frag);
+  } else {
+    if (watermark) { watermark.remove(); watermark = null; }
+  }
+
+  // ============ 版权信息条（追加到 main 末尾）============
+  if (typeof SHOW_COPYRIGHT !== 'undefined' && SHOW_COPYRIGHT) {
+    if (copyright) copyright.remove();
+    copyright = document.createElement('div');
+    copyright.id = '__cr__';
+    copyright.style.cssText = 'text-align:center;padding:22px 20px;color:#8a8f98;font-size:12px;border-top:1px solid #eaecef;background:#f6f8fa;margin-top:40px;line-height:1.9;clear:both;';
+    var main = document.getElementById('main');
+    var projName = document.title;
+    copyright.innerHTML = '<div style="font-weight:600;color:#57606a;margin-bottom:4px;letter-spacing:0.5px;">'
+      + ((typeof COPYRIGHT_TEXT !== 'undefined') ? COPYRIGHT_TEXT : '')
+      + '</div>'
+      + '<div>项目：<b style="color:#0969da;">' + projName + '</b> · 课时：4×40分钟=160分钟 · 适用环境：JDK 17 + IDEA 2024.1 + Tomcat 10.1.59 + Maven 3.9+</div>';
+    if (main) main.appendChild(copyright);
+    else document.body.appendChild(copyright);
+  } else {
+    if (copyright) { copyright.remove(); copyright = null; }
+  }
+}
+window.addEventListener('resize', function(){ installWatermarkAndCopyright(); });
+
+var _origRender = render;
+render = function(){
+  try { _origRender.apply(this, arguments); }
+  catch(e){ console.error(e); }
+  // 切换步骤/知识点后面板展开可能改变布局，重新铺设一次
+  setTimeout(installWatermarkAndCopyright, 100);
+};
+
+// 首次渲染
+render();
+
+</script>
+</body>
+</html>

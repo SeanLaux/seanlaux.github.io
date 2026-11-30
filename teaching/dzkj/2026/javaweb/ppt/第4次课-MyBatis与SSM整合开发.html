@@ -1,0 +1,2596 @@
+<!--
+================================================================================
+  《Java Web 应用开发》交互式教学课件 · 单课空白模板
+================================================================================
+
+【结构顺序（严格遵守，否则渲染失败）】
+  <head>…</head>                    CSS样式（配色/布局/代码高亮/分类色条/水印等）
+  <body>
+    <div class="topbar">             顶栏（logo/标题/教师模式标识）
+    <div class="rail" id="rail">     左侧步骤轨道（JS动态渲染）
+    <div id="stage">                 主舞台（JS动态渲染）
+    <div id="toast">                 消息提示
+    【替换点6】&lt;script id="src-*">   源码容器（每个代码文件一个）
+    【替换点7】&lt;script id="kp-*">    知识点内容（每个知识点一个）
+    &lt;script>主JS第一段&lt;/script&gt;      常量+COURSE配置+工具函数+渲染+防复制
+    &lt;script id="tpl-*">             内置6个信息步骤模板（goal/env/struct/verify/std/summary）
+    &lt;script>主JS第二段&lt;/script&gt;      水印+版权+劫持render+首次render()调用
+  </body>
+
+【使用方法】搜索 "__" 定位所有占位符，共7处替换点：
+  【替换点1】<title> 与 顶栏文案：第一次课 · Spring 框架实战 / 学生信息管理系统 / SSM / Java Web 应用开发
+  【替换点2】COPYRIGHT_TEXT  页脚版权文字
+  【替换点3】WATERMARK_TEXT  水印文字（建议10~16字，过长会重叠）
+  【替换点4】const COURSE = {…}   课程元数据 + KPMETA + steps[]
+  【替换点5】（已内置5类知识点，Servlet章节解除 sec 注释即可新增安全配置类）
+  【替换点6】添加 &lt;script type="text/plain" id="src-xxx"> 源码块
+  【替换点7】添加 &lt;script type="text/html"  id="kp-xxx">  知识点块
+
+【源码级开关（无UI按钮）】
+  const TEACHER_MODE = false;   // true=教师可复制  false=学生防复制（默认）
+  const SHOW_COPYRIGHT = true;  // 底部版权信息条
+  const SHOW_WATERMARK = true;  // 全屏斜向水印
+
+【默认环境配置】
+  JDK 17 LTS + IntelliJ IDEA 2024.1 + Apache Tomcat 10.1.59 + Maven 3.9+ + Jakarta EE 9+
+  pom.xml 4个标准依赖：
+    jakarta.servlet:jakarta.servlet-api:6.0.0          (provided)
+    jakarta.servlet.jsp:jakarta.servlet.jsp-api:3.1.1  (provided)
+    jakarta.servlet.jsp.jstl:jakarta.servlet.jsp.jstl-api:3.0.0
+    org.glassfish.web:jakarta.servlet.jsp.jstl:3.0.1
+================================================================================
+-->
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第4次课 · MyBatis与SSM整合开发 · 学生信息管理系统</title>
+<style>
+:root{
+  --bg:#eef1f6;--panel:#fff;--line:#e1e7ef;--line2:#eef2f7;
+  --text:#1f2328;--muted:#6b7480;--brand:#e8632a;--brand2:#cf5320;
+  --data:#0b6b53;--data2:#8a5a00;
+  --codebg:#ffffff;--gut:#f7f9fc;--gut2:#fbfcfe;
+  --basic:#0969da;--object:#8250df;--flow:#1a7f37;--request:#bc4c00;--tag:#bf3989;
+  --std:#4a5563;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html{scroll-behavior:smooth;}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB","Source Han Sans SC",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-size:14px;line-height:1.75;}
+button{font-family:inherit;cursor:pointer;}
+code,pre,.mono{font-family:"JetBrains Mono","Cascadia Mono",Consolas,"Courier New","Microsoft YaHei",monospace;}
+body.student-mode,body.student-mode *{-webkit-user-select:none!important;user-select:none!important;}
+body.student-mode .kp-body,body.student-mode .kp-body *{-webkit-user-select:text!important;user-select:text!important;}
+
+.topbar{position:sticky;top:0;z-index:80;background:#1b2430;color:#fff;
+  display:flex;align-items:center;gap:22px;padding:10px 22px;flex-wrap:wrap;
+  box-shadow:0 2px 14px rgba(15,25,40,.22);}
+.brand{display:flex;align-items:center;gap:12px;min-width:270px;}
+.logo{width:42px;height:42px;flex:0 0 42px;border-radius:10px;background:linear-gradient(135deg,#ff8a4c,#e8632a);
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;letter-spacing:.5px;}
+.b1{font-size:15.5px;font-weight:700;letter-spacing:.3px;}
+.b2{font-size:12px;color:#9fb0c4;margin-top:1px;letter-spacing:.4px;}
+.tmode{margin-left:auto;font-size:12.5px;padding:5px 12px;border-radius:999px;
+  background:#2d3a49;color:#c3cfdd;border:1px solid #3a495b;}
+.tmode.on{background:#e8f7ee;color:#12693a;border-color:#6ebf8a;}
+
+.rail{position:sticky;top:62px;z-index:70;background:#fff;border-bottom:1px solid var(--line);
+  padding:9px 22px;display:flex;gap:8px;overflow-x:auto;white-space:nowrap;
+  box-shadow:0 2px 8px rgba(20,35,60,.05);}
+.rail::-webkit-scrollbar{height:5px;}
+.rail::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px;}
+.stepchip{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);
+  border-radius:999px;padding:6px 14px;font-size:13px;color:#48525f;transition:.16s;flex:0 0 auto;}
+.stepchip .n{width:19px;height:19px;border-radius:50%;background:#eef2f7;color:#5b6673;font-size:11.5px;
+  display:flex;align-items:center;justify-content:center;font-weight:700;}
+.stepchip:hover{border-color:#b9c6d6;background:#f7fafd;}
+.stepchip.active{background:#1b2430;border-color:#1b2430;color:#fff;font-weight:700;}
+.stepchip.active .n{background:var(--brand);color:#fff;}
+.stepchip.done .n{background:#d8f0e2;color:#1a7f37;}
+
+.wrap{max-width:1600px;margin:0 auto;padding:22px 22px 80px;}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  box-shadow:0 3px 16px rgba(23,40,70,.06);padding:26px 30px;}
+.step-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:6px;flex-wrap:wrap;}
+.step-kind{font-size:12px;font-weight:700;letter-spacing:.6px;padding:4px 11px;border-radius:6px;
+  background:#eef4ff;color:#0969da;flex:0 0 auto;margin-top:3px;}
+.step-kind.code{background:#fff1e8;color:#c9541c;}
+.step-kind.env{background:#e8f7ee;color:#12693a;}
+.step-kind.std{background:#f4edff;color:#8250df;}
+.step-title{font-size:20px;font-weight:800;letter-spacing:.2px;margin:0;}
+.step-sub{color:var(--muted);font-size:13px;margin-top:2px;}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;margin-top:4px;}
+.pill{font-size:12px;padding:4px 11px;border-radius:999px;background:#f2f5f9;color:#55606d;border:1px solid #e6ecf4;}
+.pill.time{background:#fff8ec;color:#9a6400;border-color:#f6e3c4;}
+.pill.file{background:#eef7f1;color:#12693a;border-color:#d5ebdd;}
+
+.workbench{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(360px,1fr);
+  gap:18px;align-items:start;margin-top:18px;}
+@media (max-width:1180px){.workbench{grid-template-columns:1fr;}}
+
+.left-col{min-width:0;display:flex;flex-direction:column;gap:16px;}
+.guide-box{background:#f8fafd;border:1px solid var(--line);border-left:4px solid var(--brand);
+  border-radius:10px;padding:14px 18px;}
+.guide-box h4{margin:0 0 8px;font-size:14px;color:#243040;letter-spacing:.3px;}
+.guide-box ol{margin:0;padding-left:20px;}
+.guide-box li{margin:5px 0;font-size:13.5px;color:#3c4757;}
+.guide-box li b{color:#16202c;}
+
+.code-panel{background:var(--codebg);border:1px solid #dde4ee;border-radius:12px;
+  overflow:hidden;box-shadow:0 4px 18px rgba(22,40,70,.07);}
+.code-head{display:flex;align-items:center;gap:12px;padding:9px 14px;background:#f8fafc;
+  border-bottom:1px solid #e5ebf3;flex-wrap:wrap;}
+.filedot{display:flex;gap:5px;}
+.filedot i{width:10px;height:10px;border-radius:50%;display:block;}
+.code-file{font-size:13px;font-weight:700;color:#33404f;letter-spacing:.3px;}
+.code-file small{font-weight:400;color:var(--muted);margin-left:6px;}
+.codeacts{margin-left:auto;display:flex;gap:8px;}
+.mini-btn{background:#fff;border:1px solid #d6dfea;color:#41505f;border-radius:7px;
+  padding:5px 12px;font-size:12.5px;transition:.15s;}
+.mini-btn:hover{background:#eef4fb;border-color:#b7c9dd;color:#12212f;}
+.mini-btn.ok{background:#e8f7ee;border-color:#bfe3cd;color:#12693a;}
+.mini-btn:disabled{opacity:.5;cursor:not-allowed;}
+
+.legend{display:flex;gap:6px;flex-wrap:wrap;padding:8px 14px;background:#fcfdff;
+  border-bottom:1px solid #eef2f8;}
+.lg{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#5d6875;
+  background:#fff;border:1px solid #e6ecf4;border-radius:999px;padding:3px 10px;}
+.lg b{font-size:12.5px;}
+
+.code-body{max-height:640px;overflow:auto;padding:8px 0;background:var(--codebg);}
+.code-body::-webkit-scrollbar{width:10px;height:10px;}
+.code-body::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:5px;}
+.code-body::-webkit-scrollbar-track{background:#f4f7fb;}
+.cl{display:flex;align-items:flex-start;min-height:22px;border-left:3px solid transparent;}
+.cl:hover{background:#f4f8ff;}
+.cl.clickable{cursor:pointer;}
+.cl.clickable:hover{background:#eaf3ff;}
+.cl.active{background:#e4f0ff!important;border-left-color:#0969da!important;}
+.cl .ic{flex:0 0 30px;text-align:center;font-size:13px;line-height:22px;user-select:none;padding-top:1px;}
+.cl .ln{flex:0 0 40px;text-align:right;padding-right:12px;font-size:12px;color:#a6b3c2;
+  line-height:22px;user-select:none;font-family:Consolas,monospace;}
+.cl.active .ln{color:#0969da;font-weight:700;}
+.cl .src{flex:1 1 auto;white-space:pre;padding-right:20px;font-size:13px;line-height:22px;
+  color:#1f2328;font-family:"JetBrains Mono","Cascadia Mono",Consolas,"Courier New",monospace;}
+.cl.marked{border-left-width:3px;border-left-style:solid;}
+.cl.marked.k-basic{border-left-color:var(--basic);background:rgba(9,105,218,.035);}
+.cl.marked.k-object{border-left-color:var(--object);background:rgba(130,80,223,.035);}
+.cl.marked.k-flow{border-left-color:var(--flow);background:rgba(26,127,55,.035);}
+.cl.marked.k-request{border-left-color:var(--request);background:rgba(188,76,0,.035);}
+.cl.marked.k-tag{border-left-color:var(--tag);background:rgba(191,57,137,.035);}
+.cl.marked:hover{filter:saturate(1.15);}
+.code-body .cl.marked:hover{background:#eff5ff;}
+.code-body .cl.active .ic{transform:scale(1.25);}
+
+.tok-cmt{color:#6e7781;font-style:italic;}
+.tok-kw{color:#cf222e;font-weight:700;}
+.tok-str{color:#0a3069;}
+.tok-num{color:#0550ae;}
+.tok-tag{color:#116329;font-weight:700;}
+.tok-attr{color:#0550ae;}
+.tok-punc{color:#57606a;}
+.tok-jsp{color:#8250df;font-weight:700;}
+.tok-jspcode{color:#953800;}
+.tok-el{color:#8250df;font-weight:700;background:#faf5ff;border-radius:3px;padding:0 2px;}
+.tok-dir{color:#bf3989;font-weight:700;}
+
+.kp-panel{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+  box-shadow:0 4px 18px rgba(22,40,70,.07);position:sticky;top:118px;max-height:calc(100vh - 140px);
+  display:flex;flex-direction:column;}
+@media (max-width:1180px){.kp-panel{position:static;max-height:none;}}
+.kp-head{display:flex;align-items:center;gap:10px;padding:11px 16px;
+  background:linear-gradient(135deg,#f7f9fc,#eef3fa);border-bottom:1px solid #e5ebf3;flex-wrap:wrap;}
+.kp-head .t{font-size:14px;font-weight:800;color:#1b2430;letter-spacing:.3px;}
+.kp-head .hint{font-size:11.5px;color:var(--muted);}
+.kp-nav{margin-left:auto;display:flex;gap:6px;}
+.kp-nav button{background:#fff;border:1px solid #d6dfea;border-radius:7px;padding:4px 10px;
+  font-size:12px;color:#41505f;}
+.kp-nav button:hover{background:#eef4fb;border-color:#b7c9dd;}
+.kp-nav button:disabled{opacity:.4;cursor:not-allowed;}
+.kp-chips{display:flex;gap:6px;flex-wrap:wrap;padding:9px 14px;border-bottom:1px solid #eef2f8;background:#fcfdff;}
+.kchip{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:4px 10px;border-radius:999px;
+  background:#f3f6fa;border:1px solid #e3eaf3;color:#4c5765;transition:.15s;}
+.kchip:hover{background:#e9f1fb;border-color:#c3d5e9;}
+.kchip.on{background:#1b2430;border-color:#1b2430;color:#fff;font-weight:700;}
+.kp-body{padding:16px 18px 24px;overflow:auto;flex:1 1 auto;}
+.kp-body::-webkit-scrollbar{width:9px;}
+.kp-body::-webkit-scrollbar-thumb{background:#cfd8e3;border-radius:5px;}
+.kp-empty{text-align:center;color:#8b96a5;padding:50px 20px;font-size:14px;line-height:2;}
+.kp-empty .big{font-size:40px;display:block;margin-bottom:12px;}
+.kp-empty b{color:#2d3a49;}
+.kpcard{border:1px solid #e6ecf4;border-radius:11px;overflow:hidden;margin-bottom:16px;background:#fff;}
+.kpcard-head{display:flex;align-items:center;gap:9px;padding:11px 14px;border-bottom:1px solid #eef2f8;}
+.kpcard-head .ic{font-size:16px;}
+.kpcard-head .tt{font-size:15px;font-weight:800;color:#141b23;}
+.kpcard-head .cat{margin-left:auto;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:6px;}
+.kpcard-body{padding:14px 16px 18px;font-size:13.5px;color:#2c3540;}
+.kp-def{background:#f7fafd;border:1px solid #e6eef7;border-left:4px solid #4a90d9;
+  border-radius:8px;padding:11px 14px;margin-bottom:14px;color:#26313d;}
+.kpcard h5{margin:16px 0 8px;font-size:13.5px;color:#16202c;display:flex;align-items:center;gap:7px;
+  padding-bottom:5px;border-bottom:1px dashed #e3eaf3;}
+.kpcard h5:first-of-type{margin-top:6px;}
+.kpcard ul,.kpcard ol{margin:6px 0;padding-left:20px;}
+.kpcard li{margin:4px 0;}
+.kpcard b{color:#101820;}
+table.kpt{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:12.8px;}
+table.kpt th{background:#f4f7fb;color:#2b3542;text-align:left;padding:7px 10px;
+  border:1px solid #e3eaf3;font-weight:700;}
+table.kpt td{padding:7px 10px;border:1px solid #e8eef6;vertical-align:top;}
+table.kpt tr:nth-child(even) td{background:#fbfcfe;}
+table.kpt code{background:#eef4fb;padding:1px 5px;border-radius:4px;font-size:12px;color:#0a3d78;}
+pre.kpcode{background:#f8fafc;border:1px solid #e5ebf3;border-radius:8px;padding:11px 13px;
+  overflow-x:auto;font-size:12.6px;line-height:1.7;color:#1f2937;margin:8px 0 12px;white-space:pre;}
+pre.kpcode .c-str{color:#0a3069;}
+pre.kpcode .c-kw{color:#cf222e;font-weight:700;}
+pre.kpcode .c-cmt{color:#6e7781;font-style:italic;}
+pre.kpcode .c-jsp{color:#8250df;font-weight:700;}
+pre.kpcode .c-el{color:#8250df;font-weight:700;}
+pre.kpcode .c-tag{color:#116329;font-weight:700;}
+.tip{background:#e8f7ee;border:1px solid #bfe3cd;border-left:4px solid #1a7f37;
+  border-radius:7px;padding:9px 13px;margin:10px 0;font-size:13px;color:#124225;}
+.warn{background:#fff8ec;border:1px solid #f6e3c4;border-left:4px solid #bc4c00;
+  border-radius:7px;padding:9px 13px;margin:10px 0;font-size:13px;color:#6b3f00;}
+.std{background:#f4edff;border:1px solid #e0d1ff;border-left:4px solid #8250df;
+  border-radius:7px;padding:9px 13px;margin:10px 0;font-size:13px;color:#4a2e87;}
+.kplink{display:inline-block;margin:3px 4px 3px 0;padding:4px 10px;border-radius:6px;
+  background:#eef4fb;border:1px solid #cfe0f2;color:#0a3d78;font-size:12px;cursor:pointer;}
+.kplink:hover{background:#ddeaf8;}
+
+.info-section{margin-top:18px;}
+.info-section h3{font-size:17px;margin:20px 0 10px;color:#1b2430;padding-left:10px;border-left:4px solid var(--brand);}
+.info-section h4{font-size:14.5px;margin:16px 0 8px;color:#2d3a49;}
+.info-section p{font-size:13.5px;color:#3c4757;margin:8px 0;}
+.info-section ul,.info-section ol{padding-left:22px;}
+.info-section li{margin:4px 0;font-size:13.5px;color:#3c4757;}
+.info-section table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13px;}
+.info-section table th,.info-section table td{border:1px solid #e3eaf3;padding:8px 12px;text-align:left;}
+.info-section table th{background:#f4f7fb;color:#2b3542;}
+.pom-box{background:#f6f8fa;color:#24292f;border:1px solid #d0d7de;border-left:4px solid #0969da;border-radius:10px;padding:18px 22px;font-family:"JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;font-size:13.5px;line-height:1.75;white-space:pre;overflow-x:auto;tab-size:4;box-shadow:0 1px 3px rgba(0,0,0,.06);margin:14px 0;}
+.pom-box .p-kw{color:#cf222e;font-weight:600;}
+.pom-box .p-str{color:#0a3069;}
+.pom-box .p-tag{color:#116329;}
+.pom-box .p-cmt{color:#6e7781;font-style:italic;}
+.pom-box .p-num{color:#953800;}
+.tree{background:#f8fafc;border:1px solid #e5ebf3;border-radius:10px;padding:16px 20px;font-family:"JetBrains Mono",Consolas,monospace;
+  font-size:13px;line-height:1.9;white-space:pre;margin:10px 0;color:#3c4757;}
+.tree .dir{color:#0969da;font-weight:700;}.tree .file{color:#1f2328;}.tree .note{color:#8b96a5;font-style:italic;}
+.browser-mock{background:#fff;border:1px solid #dde4ee;border-radius:10px;overflow:hidden;margin:14px 0;max-width:680px;}
+.browser-bar{background:#f4f7fb;padding:8px 12px;display:flex;gap:6px;align-items:center;border-bottom:1px solid #e5ebf3;}
+.browser-bar i{width:10px;height:10px;border-radius:50%;}
+.browser-url{flex:1;background:#fff;border:1px solid #d6dfea;border-radius:6px;padding:4px 10px;font-size:12px;color:#5b6673;font-family:Consolas,monospace;}
+.browser-body{padding:24px;background:#fff;min-height:160px;}
+.kpi-row{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0;}
+.kpi{flex:1 1 180px;background:linear-gradient(135deg,#fff8ec,#fef3e2);border:1px solid #f6e3c4;border-radius:10px;padding:14px 16px;}
+.kpi .v{font-size:22px;font-weight:800;color:#cf5320;}
+.kpi .l{font-size:12px;color:#8a5a00;margin-top:4px;}
+.sumgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:14px;}
+.kitem{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;gap:10px;align-items:flex-start;cursor:pointer;transition:.18s;}
+.kitem:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(23,40,70,.1);border-color:#b7c9dd;}
+.kitem .ic{font-size:22px;flex:0 0 30px;}
+.kitem .kt{font-size:13.5px;font-weight:700;color:#1b2430;}
+.kitem .kc{font-size:11.5px;color:#7b8795;margin-top:3px;}
+
+.navrow{display:flex;justify-content:space-between;margin-top:22px;gap:10px;flex-wrap:wrap;}
+.navrow button{background:#fff;border:1px solid #d6dfea;color:#41505f;border-radius:8px;padding:8px 18px;font-size:13.5px;}
+.navrow button.primary{background:linear-gradient(135deg,#ff8a4c,#e8632a);color:#fff;border-color:transparent;font-weight:700;}
+.navrow button:hover{filter:brightness(1.05);}
+.navrow button:disabled{opacity:.4;cursor:not-allowed;}
+
+.toast{position:fixed;right:20px;bottom:24px;z-index:999;padding:12px 20px;border-radius:10px;
+  font-size:13.5px;color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.2);opacity:0;transform:translateY(20px);
+  transition:.25s;pointer-events:none;max-width:360px;}
+.toast.show{opacity:1;transform:translateY(0);}
+.toast.ok{background:#1a7f37;}
+.toast.err{background:#cf222e;}
+.toast.warn{background:#bc4c00;}
+
+/* ============ 水印 ============ */
+.wm-layer{position:fixed;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:9998;overflow:hidden;}
+.wm-layer .wm-tile{position:absolute;color:rgba(9,105,218,.13);font:700 24px/1.2 "Microsoft YaHei",sans-serif;
+  transform:rotate(-28deg);white-space:nowrap;letter-spacing:2px;user-select:none;}
+/* ============ 页脚版权 ============ */
+.cr-foot{margin-top:24px;padding:14px 18px;text-align:center;font-size:12.5px;color:#6e7781;
+  border-top:1px solid #eaeef2;background:#f6f8fa;border-radius:0 0 10px 10px;line-height:1.8;}
+.cr-foot b{color:#24292f;}.cr-foot .dot{color:#d0d7de;margin:0 8px;}
+/* ==== 构建注入：信息页补充样式（envt 表格 / 错误清单 / 小结卡片 / 流程图）==== */
+.info-section table.envt{width:100%;border-collapse:collapse;margin:10px 0;font-size:13px;}
+.info-section table.envt th,.info-section table.envt td{border:1px solid #e3eaf3;padding:8px 12px;text-align:left;vertical-align:top;}
+.info-section table.envt th{background:#f4f7fb;color:#2b3542;}
+.info-section .err-list{margin:14px 0;display:flex;flex-direction:column;gap:10px;}
+.info-section .err-item{display:flex;gap:10px;background:#fff8f8;border:1px solid #f6d5d5;border-left:4px solid #cf222e;border-radius:8px;padding:10px 13px;}
+.info-section .err-no{flex:none;width:24px;height:24px;border-radius:50%;background:#cf222e;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;}
+.info-section .err-why{color:#8a5a00;}
+.info-section .err-fix{color:#12693a;}
+.info-section .summary-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:14px;}
+.info-section .sum-card{background:#f8fafc;border:1px solid #e5ebf3;border-radius:10px;padding:14px 16px;}
+.info-section .sum-card h4{margin:0 0 8px;color:#0969da;font-size:14px;}
+.info-section .sum-card ul{padding-left:20px;margin:0;}
+.info-section .sum-card li{font-size:12.8px;color:#3c4757;margin:5px 0;line-height:1.6;}
+.info-section .flowchart{background:#f8fafc;border:1px solid #e5ebf3;border-radius:10px;padding:14px 18px;font-family:"JetBrains Mono",Consolas,monospace;font-size:12.5px;line-height:1.9;white-space:pre;overflow-x:auto;color:#1f2328;}
+
+</style>
+</head>
+<body class="student-mode">
+
+<!-- ============ 顶栏 ============ -->
+<div class="topbar">
+  <div class="brand">
+    <div class="logo">SSM</div>
+    <div>
+      <div class="b1">Java Web 应用开发</div>
+      <div class="b2">第4次课 · MyBatis与SSM整合开发 · 学生信息管理系统</div>
+    </div>
+  </div>
+  <div class="tmode" id="tmode">🛡️ 教师模式：关闭</div>
+</div>
+
+<!-- ============ 步骤轨道 ============ -->
+<div class="rail" id="rail"></div>
+
+<!-- ============ 主舞台 ============ -->
+<div class="wrap" id="stage"></div>
+
+<!-- ============ Toast ============ -->
+<div class="toast" id="toast"></div>
+
+<!-- ============ 源码容器（script text/plain 避免嵌套解析问题） ============ -->
+
+<!-- ==================================================================== -->
+<!-- 【替换点6】源码容器区（自动构建） -->
+<script type="text/plain" id="src-pom.xml">
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.example</groupId>
+    <artifactId>ssm-student</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <packaging>war</packaging>
+
+    <properties>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <spring.version>6.2.18</spring.version>
+        <mybatis.version>3.5.19</mybatis.version>
+        <mybatis.spring.version>3.0.4</mybatis.spring.version>
+        <druid.version>1.2.24</druid.version>
+    </properties>
+
+    <dependencies>
+        <!-- ① Servlet 6.0 API -->
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <version>6.0.0</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- ② JSP 3.1 API -->
+        <dependency>
+            <groupId>jakarta.servlet.jsp</groupId>
+            <artifactId>jakarta.servlet.jsp-api</artifactId>
+            <version>3.1.1</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- ③④ JSTL 3.0 API + 实现 -->
+        <dependency>
+            <groupId>jakarta.servlet.jsp.jstl</groupId>
+            <artifactId>jakarta.servlet.jsp.jstl-api</artifactId>
+            <version>3.0.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.web</groupId>
+            <artifactId>jakarta.servlet.jsp.jstl</artifactId>
+            <version>3.0.1</version>
+        </dependency>
+
+        <!-- ⑤ MySQL 8.x 驱动 -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <version>8.0.33</version>
+        </dependency>
+
+        <!-- ⑥ Spring MVC（自带 spring-web / spring-context） -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+            <version>${spring.version}</version>
+        </dependency>
+
+        <!-- ⑦ spring-jdbc：提供 DataSourceTransactionManager（事务管理），并带入 spring-tx -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-jdbc</artifactId>
+            <version>${spring.version}</version>
+        </dependency>
+
+        <!-- ⑧ MyBatis 核心 -->
+        <dependency>
+            <groupId>org.mybatis</groupId>
+            <artifactId>mybatis</artifactId>
+            <version>${mybatis.version}</version>
+        </dependency>
+
+        <!-- ⑨ MyBatis 与 Spring 的粘合层：SqlSessionFactoryBean / MapperScannerConfigurer -->
+        <dependency>
+            <groupId>org.mybatis</groupId>
+            <artifactId>mybatis-spring</artifactId>
+            <version>${mybatis.spring.version}</version>
+        </dependency>
+
+        <!-- ⑩ Druid 连接池 -->
+        <dependency>
+            <groupId>com.alibaba</groupId>
+            <artifactId>druid</artifactId>
+            <version>${druid.version}</version>
+        </dependency>
+
+        <!-- ⑪ 日志门面实现：让 Druid 与 MyBatis 的日志能正常输出 -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-simple</artifactId>
+            <version>2.0.9</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>ssm-student</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <version>3.4.0</version>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+
+</script>
+<script type="text/plain" id="src-init.sql">
+-- 学生信息管理系统 · 建库建表（沿用前三次课，已建过可跳过）
+CREATE DATABASE IF NOT EXISTS student_db
+    DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+USE student_db;
+
+DROP TABLE IF EXISTS student;
+CREATE TABLE student (
+    id          INT PRIMARY KEY AUTO_INCREMENT,
+    name        VARCHAR(30)  NOT NULL,
+    gender      VARCHAR(4)   NOT NULL,
+    age         INT,
+    major       VARCHAR(50),
+    enroll_date DATE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO student(name, gender, age, major, enroll_date) VALUES
+('张三', '男', 20, '计算机科学与技术', '2024-09-01'),
+('李四', '女', 19, '软件工程',         '2025-09-01'),
+('王五', '男', 21, '网络工程',         '2023-09-01');
+
+</script>
+<script type="text/plain" id="src-jdbc.properties">
+# ===== 基础连接四要素 =====
+jdbc.driver=com.mysql.cj.jdbc.Driver
+jdbc.url=jdbc:mysql://localhost:3306/student_db?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+jdbc.username=root
+jdbc.password=123456
+
+# ===== Druid 连接池参数 =====
+# 初始连接数
+druid.initialSize=5
+# 最大活跃连接数
+druid.maxActive=20
+# 最小空闲连接数
+druid.minIdle=5
+# 获取连接的最大等待时间（毫秒）
+druid.maxWait=3000
+
+</script>
+<script type="text/plain" id="src-web.xml">
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee
+                             https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
+         version="6.0">
+
+    <!-- ① 编码过滤器 -->
+    <filter>
+        <filter-name>characterEncodingFilter</filter-name>
+        <filter-class>org.springframework.web.filter.CharacterEncodingFilter</filter-class>
+        <init-param>
+            <param-name>encoding</param-name>
+            <param-value>UTF-8</param-value>
+        </init-param>
+        <init-param>
+            <param-name>forceEncoding</param-name>
+            <param-value>true</param-value>
+        </init-param>
+    </filter>
+    <filter-mapping>
+        <filter-name>characterEncodingFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
+    <!-- ② 根容器：数据源 / MyBatis / 事务 / Service -->
+    <context-param>
+        <param-name>contextConfigLocation</param-name>
+        <param-value>classpath:applicationContext.xml</param-value>
+    </context-param>
+    <listener>
+        <listener-class>org.springframework.web.context.ContextLoaderListener</listener-class>
+    </listener>
+
+    <!-- ③ 前端控制器：只负责 Spring MVC 层 -->
+    <servlet>
+        <servlet-name>dispatcher</servlet-name>
+        <servlet-class>org.springframework.web.servlet.DispatcherServlet</servlet-class>
+        <init-param>
+            <param-name>contextConfigLocation</param-name>
+            <param-value>classpath:spring-mvc.xml</param-value>
+        </init-param>
+        <load-on-startup>1</load-on-startup>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>dispatcher</servlet-name>
+        <url-pattern>/</url-pattern>
+    </servlet-mapping>
+
+    <welcome-file-list>
+        <welcome-file>index.jsp</welcome-file>
+    </welcome-file-list>
+</web-app>
+
+</script>
+<script type="text/plain" id="src-applicationContext.xml">
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns:context="http://www.springframework.org/schema/context"
+       xmlns:tx="http://www.springframework.org/schema/tx"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+                           http://www.springframework.org/schema/beans/spring-beans.xsd
+                           http://www.springframework.org/schema/context
+                           http://www.springframework.org/schema/context/spring-context.xsd
+                           http://www.springframework.org/schema/tx
+                           http://www.springframework.org/schema/tx/spring-tx.xsd">
+
+    <!-- ① 读取 jdbc.properties，之后用 ${} 取值 -->
+    <context:property-placeholder location="classpath:jdbc.properties"/>
+
+    <!-- ② Druid 数据源：init-method 建连接池，destroy-method 关池 -->
+    <bean id="dataSource" class="com.alibaba.druid.pool.DruidDataSource"
+          init-method="init" destroy-method="close">
+        <property name="driverClassName" value="${jdbc.driver}"/>
+        <property name="url"             value="${jdbc.url}"/>
+        <property name="username"        value="${jdbc.username}"/>
+        <property name="password"        value="${jdbc.password}"/>
+        <property name="initialSize"     value="${druid.initialSize}"/>
+        <property name="maxActive"       value="${druid.maxActive}"/>
+        <property name="minIdle"         value="${druid.minIdle}"/>
+        <property name="maxWait"         value="${druid.maxWait}"/>
+    </bean>
+
+    <!-- ③ SqlSessionFactory：MyBatis 的核心工厂，由 mybatis-spring 提供 -->
+    <bean id="sqlSessionFactory" class="org.mybatis.spring.SqlSessionFactoryBean">
+        <!-- 注入数据源，MyBatis 从这里拿连接 -->
+        <property name="dataSource" ref="dataSource"/>
+        <!-- 全局配置文件 -->
+        <property name="configLocation" value="classpath:mybatis-config.xml"/>
+        <!-- 映射文件位置：只要放对目录就会被自动加载 -->
+        <property name="mapperLocations" value="classpath:mapper/*.xml"/>
+        <!-- 实体包别名：XML 里的 parameterType 可以只写 Student -->
+        <property name="typeAliasesPackage" value="com.example.ssm.entity"/>
+    </bean>
+
+    <!-- ④ 扫描 Mapper 接口，自动生成代理实现类并注册为 Bean -->
+    <bean class="org.mybatis.spring.mapper.MapperScannerConfigurer">
+        <property name="basePackage" value="com.example.ssm.mapper"/>
+    </bean>
+
+    <!-- ⑤ 事务管理器：管理 JDBC 连接的提交与回滚 -->
+    <bean id="transactionManager"
+          class="org.springframework.jdbc.datasource.DataSourceTransactionManager">
+        <property name="dataSource" ref="dataSource"/>
+    </bean>
+
+    <!-- ⑥ 开启 @Transactional 注解式事务 -->
+    <tx:annotation-driven transaction-manager="transactionManager"/>
+
+    <!-- ⑦ 业务层扫描（控制器不在这里扫，归子容器） -->
+    <context:component-scan base-package="com.example.ssm.service"/>
+
+</beans>
+
+</script>
+<script type="text/plain" id="src-spring-mvc.xml">
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns:context="http://www.springframework.org/schema/context"
+       xmlns:mvc="http://www.springframework.org/schema/mvc"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+                           http://www.springframework.org/schema/beans/spring-beans.xsd
+                           http://www.springframework.org/schema/context
+                           http://www.springframework.org/schema/context/spring-context.xsd
+                           http://www.springframework.org/schema/mvc
+                           http://www.springframework.org/schema/mvc/spring-mvc.xsd">
+
+    <!-- 只扫描控制器，业务与数据层全在根容器 -->
+    <context:component-scan base-package="com.example.ssm.controller"/>
+
+    <mvc:annotation-driven/>
+
+    <mvc:resources mapping="/static/**" location="/static/"/>
+    <mvc:default-servlet-handler/>
+
+    <bean class="org.springframework.web.servlet.view.InternalResourceViewResolver">
+        <property name="prefix" value="/WEB-INF/student/"/>
+        <property name="suffix" value=".jsp"/>
+    </bean>
+
+</beans>
+
+</script>
+<script type="text/plain" id="src-mybatis-config.xml">
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE configuration
+        PUBLIC "-//mybatis.org//DTD Config 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-config.dtd">
+<configuration>
+
+    <settings>
+        <!-- ① 驼峰映射：数据库 enroll_date 自动对应实体 enrollDate -->
+        <setting name="mapUnderscoreToCamelCase" value="true"/>
+
+        <!-- ② 日志实现：把执行的 SQL 与参数打印到控制台，调试必备 -->
+        <setting name="logImpl" value="STDOUT_LOGGING"/>
+
+        <!-- ③ 开启二级缓存（需在映射文件中配合使用） -->
+        <setting name="cacheEnabled" value="true"/>
+
+        <!-- ④ 查询结果为 null 的字段也调用 setter，便于前端回显时清零 -->
+        <setting name="callSettersOnNulls" value="true"/>
+    </settings>
+
+</configuration>
+
+</script>
+<script type="text/plain" id="src-Student.java">
+package com.example.ssm.entity;
+
+import org.springframework.format.annotation.DateTimeFormat;
+
+import java.time.LocalDate;
+
+/** 学生实体类（与数据表 student 对应） */
+public class Student {
+
+    private Integer id;
+    private String  name;
+    private String  gender;
+    private Integer age;
+    private String  major;
+
+    /** 表单提交的日期字符串 -> LocalDate，由 Spring 的转换服务完成 */
+    @DateTimeFormat(pattern = "yyyy-MM-dd")
+    private LocalDate enrollDate;
+
+    public Student() {
+    }
+
+    public Integer getId() { return id; }
+    public void setId(Integer id) { this.id = id; }
+
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public String getGender() { return gender; }
+    public void setGender(String gender) { this.gender = gender; }
+
+    public Integer getAge() { return age; }
+    public void setAge(Integer age) { this.age = age; }
+
+    public String getMajor() { return major; }
+    public void setMajor(String major) { this.major = major; }
+
+    public LocalDate getEnrollDate() { return enrollDate; }
+    public void setEnrollDate(LocalDate enrollDate) { this.enrollDate = enrollDate; }
+
+    @Override
+    public String toString() {
+        return "Student{id=" + id + ", name='" + name + "', major='" + major + "'}";
+    }
+}
+
+</script>
+<script type="text/plain" id="src-StudentMapper.java">
+package com.example.ssm.mapper;
+
+import com.example.ssm.entity.Student;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+
+import java.util.List;
+
+/**
+ * 学生 Mapper 接口
+ *
+ * 接口只声明方法，SQL 写在 StudentMapper.xml 里，
+ * 由 MyBatis 依据 namespace + id 自动绑定并生成代理实现类。
+ * 接口被 MapperScannerConfigurer 扫描后即可像普通 Bean 一样注入使用。
+ */
+public interface StudentMapper {
+
+    /** 查询全部 */
+    List<Student> findAll();
+
+    /** 按主键查询 */
+    Student findById(Integer id);
+
+    /** 新增（useGeneratedKeys 回填自增主键） */
+    int insert(Student student);
+
+    /** 修改（动态 SQL：只更新传入的字段） */
+    int update(Student student);
+
+    /** 按主键删除 */
+    int deleteById(Integer id);
+
+    /** 条件查询（动态 SQL：按姓名模糊 + 专业 + 性别组合） */
+    List<Student> findByCondition(Student condition);
+
+    /** 批量删除（foreach 拼 IN 列表） */
+    int deleteBatch(@Param("ids") List<Integer> ids);
+
+    /**
+     * 注解方式写 SQL：SQL 很简单、不值得单独开 XML 时使用。
+     * 复杂 SQL 仍推荐写在 XML 里，便于维护。
+     */
+    @Select("SELECT COUNT(*) FROM student")
+    int countAll();
+}
+
+</script>
+<script type="text/plain" id="src-StudentMapper.xml">
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- namespace 必须是 Mapper 接口的全限定名 -->
+<mapper namespace="com.example.ssm.mapper.StudentMapper">
+
+    <!-- ① 结果映射：数据库列名 -> 实体属性名 -->
+    <resultMap id="BaseResultMap" type="Student">
+        <id     column="id"          property="id"/>
+        <result column="name"        property="name"/>
+        <result column="gender"      property="gender"/>
+        <result column="age"         property="age"/>
+        <result column="major"       property="major"/>
+        <result column="enroll_date" property="enrollDate"/>
+    </resultMap>
+
+    <!-- ② 可复用的 SQL 片段 -->
+    <sql id="baseColumns">id, name, gender, age, major, enroll_date</sql>
+
+    <!-- ③ 查询全部 -->
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumns"/> FROM student ORDER BY id
+    </select>
+
+    <!-- ④ 按主键查询：#{} 生成占位符 ?，能防 SQL 注入 -->
+    <select id="findById" parameterType="int" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumns"/> FROM student WHERE id = #{id}
+    </select>
+
+    <!-- ⑤ 新增：useGeneratedKeys 让自增主键回填到实体的 id 属性 -->
+    <insert id="insert" parameterType="Student"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO student(name, gender, age, major, enroll_date)
+        VALUES(#{name}, #{gender}, #{age}, #{major}, #{enrollDate})
+    </insert>
+
+    <!-- ⑥ 修改：<set> 自动处理逗号，<if> 实现"传了哪个字段就更新哪个" -->
+    <update id="update" parameterType="Student">
+        UPDATE student
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="gender != null">gender = #{gender},</if>
+            <if test="age != null">age = #{age},</if>
+            <if test="major != null">major = #{major},</if>
+            <if test="enrollDate != null">enroll_date = #{enrollDate},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- ⑦ 删除 -->
+    <delete id="deleteById" parameterType="int">
+        DELETE FROM student WHERE id = #{id}
+    </delete>
+
+    <!-- ⑧ 条件查询：<where> 自动去掉首个多余的 AND -->
+    <select id="findByCondition" parameterType="Student" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumns"/> FROM student
+        <where>
+            <if test="name != null and name != ''">
+                AND name LIKE CONCAT('%', #{name}, '%')
+            </if>
+            <if test="major != null and major != ''">
+                AND major = #{major}
+            </if>
+            <if test="gender != null and gender != ''">
+                AND gender = #{gender}
+            </if>
+        </where>
+        ORDER BY id
+    </select>
+
+    <!-- ⑨ 批量删除：foreach 把集合拼成 (id1,id2,id3) -->
+    <delete id="deleteBatch">
+        DELETE FROM student WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+</mapper>
+
+</script>
+<script type="text/plain" id="src-StudentService.java">
+package com.example.ssm.service;
+
+import com.example.ssm.entity.Student;
+import com.example.ssm.mapper.StudentMapper;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+/**
+ * 学生业务层
+ *
+ * 与上一课的区别：不再自己写 JDBC，而是注入 Mapper 接口，
+ * 由 MyBatis 生成的代理对象去执行 XML 里的 SQL。
+ */
+@Service
+public class StudentService {
+
+    @Autowired
+    private StudentMapper studentMapper;
+
+    public List<Student> listStudents() {
+        return studentMapper.findAll();
+    }
+
+    public Student getStudent(Integer id) {
+        return studentMapper.findById(id);
+    }
+
+    public List<Student> findByCondition(Student condition) {
+        return studentMapper.findByCondition(condition);
+    }
+
+    @Transactional
+    public void addStudent(Student student) {
+        studentMapper.insert(student);
+    }
+
+    @Transactional
+    public void updateStudent(Student student) {
+        studentMapper.update(student);
+    }
+
+    @Transactional
+    public void deleteStudent(Integer id) {
+        studentMapper.deleteById(id);
+    }
+
+    @Transactional
+    public void deleteStudents(List<Integer> ids) {
+        studentMapper.deleteBatch(ids);
+    }
+}
+
+</script>
+<script type="text/plain" id="src-StudentController.java">
+package com.example.ssm.controller;
+
+import com.example.ssm.entity.Student;
+import com.example.ssm.service.StudentService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+
+/**
+ * 学生控制器：Controller -> Service -> Mapper -> 数据库
+ * 控制器只做"接收参数 + 调业务 + 选视图"，不写任何 SQL。
+ */
+@Controller
+@RequestMapping("/student")
+public class StudentController {
+
+    @Autowired
+    private StudentService studentService;
+
+    /** 列表页 */
+    @GetMapping("/list")
+    public String list(Model model) {
+        model.addAttribute("students", studentService.listStudents());
+        model.addAttribute("title", "学生信息管理系统 · SSM 版");
+        return "list";
+    }
+
+    /** 条件查询：实体参数自动封装 */
+    @GetMapping("/search")
+    public String search(Student condition, Model model) {
+        model.addAttribute("students", studentService.findByCondition(condition));
+        model.addAttribute("title", "条件查询结果");
+        model.addAttribute("condition", condition);
+        return "list";
+    }
+
+    /** 新增页 */
+    @GetMapping("/add")
+    public String addPage() {
+        return "form";
+    }
+
+    /** 修改页：回显数据 */
+    @GetMapping("/edit/{id}")
+    public String editPage(@PathVariable("id") Integer id, Model model) {
+        model.addAttribute("student", studentService.getStudent(id));
+        return "form";
+    }
+
+    /** 保存：有 id 是修改，没 id 是新增 */
+    @PostMapping("/save")
+    public String save(Student student) {
+        if (student.getId() == null) {
+            studentService.addStudent(student);
+        } else {
+            studentService.updateStudent(student);
+        }
+        return "redirect:/student/list";
+    }
+
+    /** 删除：用 POST 提交（表单不支持 DELETE，RESTful 规范见第 3 次课） */
+    @PostMapping("/delete/{id}")
+    public String delete(@PathVariable("id") Integer id) {
+        studentService.deleteStudent(id);
+        return "redirect:/student/list";
+    }
+}
+
+</script>
+<script type="text/plain" id="src-list.jsp">
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>${title}</title>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/static/style.css">
+</head>
+<body>
+<div class="wrap">
+    <div class="head">
+        <h2>👨‍🎓 ${title}</h2>
+        <a class="btn" href="${pageContext.request.contextPath}/student/add">➕ 新增学生</a>
+    </div>
+
+    <%-- 条件查询：提交到 /student/search，实体参数自动封装 --%>
+    <form class="search" action="${pageContext.request.contextPath}/student/search" method="get">
+        <input name="name"  placeholder="姓名（模糊）" value="${condition.name}">
+        <input name="major" placeholder="专业"         value="${condition.major}">
+        <select name="gender">
+            <option value="">全部性别</option>
+            <option value="男" ${condition.gender == '男' ? 'selected' : ''}>男</option>
+            <option value="女" ${condition.gender == '女' ? 'selected' : ''}>女</option>
+        </select>
+        <button class="btn">🔍 查询</button>
+    </form>
+
+    <table>
+        <thead>
+        <tr>
+            <th>学号</th><th>姓名</th><th>性别</th><th>年龄</th><th>专业</th><th>入学日期</th><th>操作</th>
+        </tr>
+        </thead>
+        <tbody>
+        <c:forEach items="${students}" var="s">
+            <tr>
+                <td>${s.id}</td>
+                <td>${s.name}</td>
+                <td>${s.gender}</td>
+                <td>${s.age}</td>
+                <td>${s.major}</td>
+                <td>${s.enrollDate}</td>
+                <td>
+                    <a href="${pageContext.request.contextPath}/student/edit/${s.id}">修改</a>
+                    <form action="${pageContext.request.contextPath}/student/delete/${s.id}"
+                          method="post" style="display:inline"
+                          onsubmit="return confirm('确定删除该学生吗？');">
+                        <button class="lnk">删除</button>
+                    </form>
+                </td>
+            </tr>
+        </c:forEach>
+        </tbody>
+    </table>
+
+    <c:if test="${empty students}">
+        <p class="empty">没有查询到符合条件的学生。</p>
+    </c:if>
+</div>
+</body>
+</html>
+
+</script>
+<script type="text/plain" id="src-form.jsp">
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>${empty student ? '新增学生' : '修改学生'}</title>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/static/style.css">
+</head>
+<body>
+<div class="wrap narrow">
+    <h2>${empty student ? '➕ 新增学生' : '✏️ 修改学生'}</h2>
+
+    <%-- 表单直接提交到 /student/save，由 Spring MVC 做参数封装 --%>
+    <form action="${pageContext.request.contextPath}/student/save" method="post">
+        <%-- 修改时把 id 一起提交，控制器据此判断是新增还是修改 --%>
+        <input type="hidden" name="id" value="${student.id}">
+
+        <label>姓名</label>
+        <input name="name" value="${student.name}" required>
+
+        <label>性别</label>
+        <select name="gender">
+            <option value="男" ${student.gender == '男' ? 'selected' : ''}>男</option>
+            <option value="女" ${student.gender == '女' ? 'selected' : ''}>女</option>
+        </select>
+
+        <label>年龄</label>
+        <input name="age" type="number" value="${student.age}">
+
+        <label>专业</label>
+        <input name="major" value="${student.major}">
+
+        <label>入学日期</label>
+        <input name="enrollDate" type="date" value="${student.enrollDate}">
+
+        <div style="margin-top:18px;">
+            <button class="btn" type="submit">保存</button>
+            <a class="btn ghost" href="${pageContext.request.contextPath}/student/list">返回</a>
+        </div>
+    </form>
+</div>
+</body>
+</html>
+
+</script>
+<script type="text/plain" id="src-style.css">
+/* 静态资源：放在 webapp/static/ 下，由 mvc:resources 放行 */
+body { font-family:"Microsoft YaHei",sans-serif; background:#f6f8fa; margin:0; padding:28px; color:#1f2328; }
+.wrap { max-width:1000px; margin:0 auto; background:#fff; padding:24px 28px; border-radius:10px;
+        box-shadow:0 4px 18px rgba(0,0,0,.06); }
+.wrap.narrow { max-width:480px; }
+.head { display:flex; justify-content:space-between; align-items:center; }
+h2 { margin:0 0 16px; font-size:19px; }
+.btn { display:inline-block; background:#0969da; color:#fff; padding:7px 14px; border-radius:6px;
+       text-decoration:none; border:0; font-size:13px; cursor:pointer; }
+.btn.ghost { background:#eaeef2; color:#24292f; }
+.search { display:flex; gap:8px; margin:6px 0 4px; }
+.search input, .search select { flex:1; padding:8px 10px; border:1px solid #d0d7de;
+       border-radius:6px; font-size:13px; }
+table { width:100%; border-collapse:collapse; font-size:14px; margin-top:12px; }
+th,td { border:1px solid #d0d7de; padding:9px 10px; text-align:center; }
+th { background:#f6f8fa; }
+td a { color:#0969da; text-decoration:none; margin-right:6px; }
+.lnk { background:none; border:0; color:#cf222e; cursor:pointer; font-size:14px; padding:0; }
+label { display:block; font-size:13px; color:#57606a; margin:12px 0 4px; }
+input,select { width:100%; box-sizing:border-box; padding:8px 10px;
+               border:1px solid #d0d7de; border-radius:6px; font-size:14px; }
+.empty { color:#57606a; font-size:13px; margin-top:14px; }
+
+</script>
+<script type="text/plain" id="src-index.jsp">
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%-- 欢迎页：直接进入学生列表页 --%>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="refresh" content="0;url=student/list">
+    <title>学生信息管理系统</title>
+</head>
+<body>
+    <p>正在进入学生信息管理系统……</p>
+</body>
+</html>
+
+</script>
+
+<!-- 【替换点7】知识点内容区（自动构建） -->
+<script type="text/html" id="kp-ssm-deps">
+<div class="kp-def"><b>SSM 依赖清单（MyBatis 相关 4 个）</b>：在 Spring MVC 基础上新增：<code>spring-jdbc</code>（事务管理，顺带带入 spring-tx）、<code>mybatis</code>（核心）、<code>mybatis-spring</code>（Spring 与 MyBatis 的粘合层）、<code>druid</code>（连接池）。</div>
+<h5>📌 为什么用 / 解决什么问题</h5><p><code>mybatis-spring</code> 是整合的关键：它提供 <code>SqlSessionFactoryBean</code>、<code>MapperScannerConfigurer</code>，让 MyBatis 的工厂与 Mapper 交给 Spring 管理。</p>
+<table class="kpt"><thead><tr>
+<th>坐标</th>
+<th>作用</th>
+</tr></thead><tbody>
+<tr><td>spring-jdbc 6.2.18</td><td>提供 DataSourceTransactionManager</td></tr>
+<tr><td>mybatis 3.5.19</td><td>MyBatis 核心（SqlSession、动态 SQL）</td></tr>
+<tr><td>mybatis-spring 3.0.4</td><td>Spring 整合适配层</td></tr>
+<tr><td>druid 1.2.24</td><td>数据库连接池</td></tr>
+</tbody></table>
+<div class="tip"><b>💡 提示：</b>版本要成套：mybatis 3.5.x 配 mybatis-spring 3.0.x（3.0.x 对应 Spring 6）。</div>
+</script>
+<script type="text/html" id="kp-mybatis-intro">
+<div class="kp-def"><b>MyBatis 简介</b>：MyBatis 是一个<b>半自动 ORM 框架</b>：SQL 由开发者写在 XML 或注解里，框架负责参数设置、结果集映射、连接与事务管理。</div>
+<h5>📌 为什么用 / 解决什么问题</h5><p>与手写 JDBC 相比，省掉了 Connection/Statement/ResultSet 的样板代码；与全自动 ORM 相比，SQL 完全可控，便于优化与排查。</p>
+<table class="kpt"><thead><tr>
+<th>对比项</th>
+<th>原生 JDBC</th>
+<th>MyBatis</th>
+</tr></thead><tbody>
+<tr><td>SQL 位置</td><td>Java 代码里拼字符串</td><td>XML / 注解里集中管理</td></tr>
+<tr><td>参数设置</td><td>ps.setXxx(1, ...)</td><td>#{} 自动映射</td></tr>
+<tr><td>结果封装</td><td>手写 while(rs.next())</td><td>resultMap 自动映射</td></tr>
+<tr><td>资源管理</td><td>手工 close</td><td>框架统一处理</td></tr>
+</tbody></table>
+</script>
+<script type="text/html" id="kp-mybatis-config">
+<div class="kp-def"><b>mybatis-config.xml 全局配置</b>：MyBatis 的全局配置文件，主要写 <code>&lt;settings&gt;</code>：驼峰映射、日志实现、缓存开关等。</div>
+<h5>🧩 怎么用</h5><p>本项目在 <code>SqlSessionFactoryBean</code> 里用 <code>configLocation</code> 指向它；常用的四条设置见代码注释。</p>
+<div class="tip"><b>💡 提示：</b><b>mapUnderscoreToCamelCase</b> 打开后，数据库的 <code>enroll_date</code> 能自动映射到实体的 <code>enrollDate</code>，很多"字段取不到值"的问题就是它没开。</div>
+</script>
+<script type="text/html" id="kp-druid-datasource">
+<div class="kp-def"><b>Druid 数据源配置</b>：把连接池交给 Spring 管理：用 <code>&lt;context:property-placeholder&gt;</code> 读取 properties，再在 <code>DruidDataSource</code> 上用 <code>${}</code> 注入参数。</div>
+<h5>🧩 怎么用</h5><p>关键属性：<code>initialSize</code>（初始连接数）、<code>maxActive</code>（最大活跃连接）、<code>minIdle</code>（最小空闲）、<code>maxWait</code>（获取连接最长等待毫秒）。</p>
+<div class="warn"><b>⚠️ 易错点：</b><code>init-method="init"</code> 与 <code>destroy-method="close"</code> 建议写上：应用启动时建池、关闭时释放，避免连接泄漏。</div>
+</script>
+<script type="text/html" id="kp-sqlsession-factory">
+<div class="kp-def"><b>SqlSessionFactoryBean</b>：<code>mybatis-spring</code> 提供的工厂 Bean，负责创建 MyBatis 的 <code>SqlSessionFactory</code>，并把数据源、全局配置、映射文件、别名包一次性装配好。</div>
+<table class="kpt"><thead><tr>
+<th>属性</th>
+<th>说明</th>
+</tr></thead><tbody>
+<tr><td>dataSource</td><td>数据源，MyBatis 从这里取连接</td></tr>
+<tr><td>configLocation</td><td>mybatis-config.xml 的位置</td></tr>
+<tr><td>mapperLocations</td><td>映射文件通配路径，如 classpath:mapper/*.xml</td></tr>
+<tr><td>typeAliasesPackage</td><td>实体包别名，XML 里 parameterType 可只写类名</td></tr>
+</tbody></table>
+<div class="tip"><b>💡 提示：</b><code>SqlSessionFactory</code> 在整个应用中只需要一个，是单例，由 Spring 管理生命周期。</div>
+</script>
+<script type="text/html" id="kp-mapper-interface">
+<div class="kp-def"><b>Mapper 接口与 MapperScannerConfigurer</b>：Mapper 接口只声明方法、不写实现；<code>MapperScannerConfigurer</code> 扫描指定包后，MyBatis 会为每个接口<b>动态生成代理实现类</b>并注册成 Spring Bean。</div>
+<h5>📌 为什么用 / 解决什么问题</h5><p>这是 SSM 整合最省事的一环：接口即 DAO，不用再写实现类。</p>
+<h5>🧩 怎么用</h5><p>配置 <code>&lt;property name="basePackage" value="com.example.ssm.mapper"/&gt;</code> 后，Service 里直接 <code>@Autowired StudentMapper</code> 即可使用，无需 <code>getMapper()</code>。</p>
+</script>
+<script type="text/html" id="kp-namespace-binding">
+<div class="kp-def"><b>namespace 与接口的绑定规则</b>：映射文件的 <code>namespace</code> 必须写成 <b>Mapper 接口的全限定名</b>，SQL 标签的 <code>id</code> 必须与接口<b>方法名完全一致</b>，MyBatis 靠这两点把方法与 SQL 对上号。</div>
+<div class="warn"><b>⚠️ 易错点：</b>最常见的报错：<code>Invalid bound statement (not found)</code>，绝大多数原因就是 namespace 拼错、方法名与 id 不一致，或映射文件没被 <code>mapperLocations</code> 扫到。</div>
+</script>
+<script type="text/html" id="kp-mapper-xml">
+<div class="kp-def"><b>映射文件：select / insert / update / delete</b>：四个标签对应查询、新增、修改、删除；<code>parameterType</code> 指定入参类型，<code>resultType</code> 或 <code>resultMap</code> 指定结果封装方式。</div>
+<table class="kpt"><thead><tr>
+<th>标签</th>
+<th>用途</th>
+<th>关键属性</th>
+</tr></thead><tbody>
+<tr><td>select</td><td>查询</td><td>parameterType、resultType / resultMap</td></tr>
+<tr><td>insert</td><td>新增</td><td>useGeneratedKeys、keyProperty（回填主键）</td></tr>
+<tr><td>update</td><td>修改</td><td>parameterType</td></tr>
+<tr><td>delete</td><td>删除</td><td>parameterType</td></tr>
+</tbody></table>
+<div class="tip"><b>💡 提示：</b><code>useGeneratedKeys="true" keyProperty="id"</code> 能让自增主键回填到实体对象，插入后可直接 <code>student.getId()</code>。</div>
+</script>
+<script type="text/html" id="kp-param-pass">
+<div class="kp-def"><b>参数传递：#{} 与 ${}</b>：<code>#{}</code> 会生成预编译占位符 <code>?</code>，值由 PreparedStatement 设置，<b>能防 SQL 注入</b>；<code>${}</code> 是字符串拼接，直接替换进 SQL。</div>
+<table class="kpt"><thead><tr>
+<th>写法</th>
+<th>编译结果</th>
+<th>典型用途</th>
+</tr></thead><tbody>
+<tr><td>#{name}</td><td>WHERE name = ?</td><td>所有值类型的传参（首选）</td></tr>
+<tr><td>${orderBy}</td><td>ORDER BY name</td><td>动态表名 / 列名（必须白名单校验）</td></tr>
+</tbody></table>
+<div class="warn"><b>⚠️ 易错点：</b><b>能用 #{} 就不要用 ${}</b>。把用户输入拼进 ${} 等于把 SQL 注入的口子敞开。</div>
+<div class="tip"><b>💡 提示：</b>多参数方法用 <code>@Param("ids")</code> 给参数起名，XML 里就能用 <code>#{ids}</code>；单个对象参数可直接写属性名，如 <code>#{major}</code>。</div>
+</script>
+<script type="text/html" id="kp-result-map">
+<div class="kp-def"><b>resultMap 与驼峰映射</b>：<code>resultMap</code> 显式声明"列名 → 属性名"的对应关系；若列名与属性名只差下划线与驼峰，则可全靠 <code>mapUnderscoreToCamelCase</code> 自动映射。</div>
+<h5>🧩 怎么用</h5><p>本项目两者都用：<code>resultMap</code> 里写全 6 个字段，同时开启驼峰映射作为兜底。<code>&lt;id&gt;</code> 标签标主键，<code>&lt;result&gt;</code> 标普通字段。</p>
+<div class="tip"><b>💡 提示：</b><code>&lt;sql id="baseColumns"&gt;</code> 把字段列表抽出来，配合 <code>&lt;include refid="baseColumns"/&gt;</code> 复用，列名改动时只改一处。</div>
+</script>
+<script type="text/html" id="kp-dynamic-sql">
+<div class="kp-def"><b>动态 SQL：if / where / set / foreach</b>：根据运行时条件的真假拼出不同 SQL，是 MyBatis 最有价值的能力之一。</div>
+<h5>🧩 怎么用</h5><p>条件查询用 <code>&lt;where&gt;+&lt;if&gt;</code>；局部更新用 <code>&lt;set&gt;+&lt;if&gt;</code>；批量删除用 <code>&lt;foreach open="(" separator="," close=")"&gt;</code>。</p>
+<table class="kpt"><thead><tr>
+<th>标签</th>
+<th>作用</th>
+</tr></thead><tbody>
+<tr><td>&lt;if test="..."&gt;</td><td>条件成立才拼进该段 SQL</td></tr>
+<tr><td>&lt;where&gt;</td><td>自动去掉开头多余的 AND / OR</td></tr>
+<tr><td>&lt;set&gt;</td><td>自动去掉结尾多余的逗号（配合 update）</td></tr>
+<tr><td>&lt;foreach&gt;</td><td>遍历集合，拼 IN 列表或批量插入的 VALUES</td></tr>
+</tbody></table>
+</script>
+<script type="text/html" id="kp-mybatis-annotation">
+<div class="kp-def"><b>注解方式写 SQL</b>：用 <code>@Select</code> / <code>@Insert</code> / <code>@Update</code> / <code>@Delete</code> 直接写在接口方法上，无需 XML。</div>
+<h5>🧩 怎么用</h5><p>本项目只把最简单的 <code>@Select("SELECT COUNT(*) FROM student")</code> 放在接口里作示例。</p>
+<div class="tip"><b>💡 提示：</b>选择原则：<b>简单、固定、不常改</b>的 SQL 用注解；<b>复杂、有动态条件</b>的 SQL 放 XML。同一个项目两种方式可以混用。</div>
+</script>
+<script type="text/html" id="kp-spring-tx">
+<div class="kp-def"><b>声明式事务 @Transactional</b>：在 Service 方法上加 <code>@Transactional</code>，Spring 通过 AOP 自动在方法前后开启 / 提交事务，异常时回滚。</div>
+<h5>🧩 怎么用</h5><p>配置三步：数据源 → <code>DataSourceTransactionManager</code> → <code>&lt;tx:annotation-driven/&gt;</code>。三者齐了注解才生效。</p>
+<div class="warn"><b>⚠️ 易错点：</b>事务加在 <b>Service</b> 层，不要加在 Controller 或 Mapper 上；同类内部方法互相调用不会走代理，事务会失效。</div>
+</script>
+<script type="text/html" id="kp-ssm-integration">
+<div class="kp-def"><b>SSM 整合步骤与容器分工</b>：SSM = Spring + Spring MVC + MyBatis。Spring 做核心容器与事务，Spring MVC 管 Web 层，MyBatis 管持久层，由 mybatis-spring 把后两者接进 Spring。</div>
+<table class="kpt"><thead><tr>
+<th>阶段</th>
+<th>要做的事</th>
+</tr></thead><tbody>
+<tr><td>① 依赖</td><td>引入 spring-webmvc、spring-jdbc、mybatis、mybatis-spring、druid</td></tr>
+<tr><td>② 数据层</td><td>配置 Druid 数据源 + SqlSessionFactoryBean + MapperScannerConfigurer</td></tr>
+<tr><td>③ 事务</td><td>配置事务管理器 + tx:annotation-driven</td></tr>
+<tr><td>④ Web 层</td><td>web.xml 注册 DispatcherServlet，spring-mvc.xml 配 MVC 组件</td></tr>
+<tr><td>⑤ 编码</td><td>Mapper 接口 + XML → Service(@Transactional) → Controller → JSP</td></tr>
+</tbody></table>
+<div class="tip"><b>💡 提示：</b>根容器（applicationContext.xml）装数据源、MyBatis、事务、Service；子容器（spring-mvc.xml）只装 Controller。子能取父，父取不到子。</div>
+</script>
+<script type="text/html" id="kp-sql-log">
+<div class="kp-def"><b>SQL 日志与调试</b>：MyBatis 通过 <code>&lt;setting name="logImpl" value="STDOUT_LOGGING"/&gt;</code> 把执行的 SQL、参数、影响行数直接打印到控制台。</div>
+<h5>🧩 怎么用</h5><p>启动后每次操作都会看到 <code>==&gt;  Preparing:</code>、<code>==&gt; Parameters:</code>、<code>&lt;==    Updates:</code> 三段日志。</p>
+<div class="tip"><b>💡 提示：</b>调试"查不到数据 / 更新了 0 行"时，第一件事就是看这段日志里真实执行的 SQL 与参数，比盲猜快得多。</div>
+</script>
+
+<script>
+/* ============================================================
+   配置：教师模式开关（源码级设置，无 UI 开关）
+   教师使用时改为 true 即可复制代码，默认 false 为学生模式
+   ============================================================ */
+const TEACHER_MODE = false;
+// ========== 【版权与水印开关】 ==========
+//   SHOW_COPYRIGHT = true/false  是否显示页脚版权信息条
+//   SHOW_WATERMARK = true/false  是否显示整页斜向水印
+//   COPYRIGHT_TEXT = "..."       版权文字内容（支持HTML）
+//   WATERMARK_TEXT = "..."       水印文字（建议 10~20 字，会平铺整页）
+const SHOW_COPYRIGHT = true;
+const SHOW_WATERMARK = true;
+const COPYRIGHT_TEXT = '© Java Web 应用开发课程 · SSM 整合模块 · 交互教学课件';  // 【替换点2】页脚版权文字
+const WATERMARK_TEXT = 'Java Web SSM';  // 【替换点3】水印文字（建议10~16字，避免重叠）
+
+
+/* ============================================================
+   课程配置
+   ============================================================ */
+const COURSE = {
+  "title": "第4次课 · MyBatis与SSM整合开发",
+  "subtitle": "学生信息管理系统 · MyBatis + Spring + Spring MVC 三层架构",
+  "lesson": "第 4 次课（共 4 次课 × 4 课时 × 40 分钟）",
+  "project": "ssm-student",
+  "pkg": "com.example.ssm",
+  "port": 8080,
+  "entry": "student/list",
+  "categories": {
+    "base": {
+      "name": "基础语法",
+      "icon": "📘",
+      "color": "#0969da",
+      "bg": "#ddf4ff"
+    },
+    "orm": {
+      "name": "MyBatis 持久层",
+      "icon": "🧩",
+      "color": "#8250df",
+      "bg": "#fbefff"
+    },
+    "sql": {
+      "name": "SQL 与映射",
+      "icon": "🗂️",
+      "color": "#bc4c00",
+      "bg": "#fff1e5"
+    },
+    "tx": {
+      "name": "事务",
+      "icon": "🛡️",
+      "color": "#1a7f37",
+      "bg": "#dafbe1"
+    },
+    "cfg": {
+      "name": "配置/整合",
+      "icon": "🔗",
+      "color": "#57606a",
+      "bg": "#eaeef2"
+    },
+    "web": {
+      "name": "Web 层",
+      "icon": "🌐",
+      "color": "#bf3989",
+      "bg": "#fff0f6"
+    }
+  },
+  "KPMETA": {
+    "ssm-deps": {
+      "title": "SSM 依赖清单",
+      "cat": "cfg"
+    },
+    "mybatis-intro": {
+      "title": "MyBatis 简介",
+      "cat": "orm"
+    },
+    "mybatis-config": {
+      "title": "mybatis-config.xml",
+      "cat": "cfg"
+    },
+    "druid-datasource": {
+      "title": "Druid 数据源",
+      "cat": "cfg"
+    },
+    "sqlsession-factory": {
+      "title": "SqlSessionFactoryBean",
+      "cat": "cfg"
+    },
+    "mapper-interface": {
+      "title": "Mapper 接口与扫描",
+      "cat": "orm"
+    },
+    "namespace-binding": {
+      "title": "namespace 绑定规则",
+      "cat": "sql"
+    },
+    "mapper-xml": {
+      "title": "映射文件四标签",
+      "cat": "sql"
+    },
+    "param-pass": {
+      "title": "参数传递 #{} 与 ${}",
+      "cat": "sql"
+    },
+    "result-map": {
+      "title": "resultMap 结果映射",
+      "cat": "sql"
+    },
+    "dynamic-sql": {
+      "title": "动态 SQL",
+      "cat": "sql"
+    },
+    "mybatis-annotation": {
+      "title": "注解方式写 SQL",
+      "cat": "orm"
+    },
+    "spring-tx": {
+      "title": "声明式事务 @Transactional",
+      "cat": "tx"
+    },
+    "ssm-integration": {
+      "title": "SSM 整合步骤与容器分工",
+      "cat": "cfg"
+    },
+    "sql-log": {
+      "title": "SQL 日志与调试",
+      "cat": "cfg"
+    }
+  },
+  "steps": [
+    {
+      "title": "学习目标",
+      "file": "-",
+      "dur": "",
+      "sub": "MyBatis 与 SSM 整合 · 4 课时达成目标",
+      "tpl": "goal"
+    },
+    {
+      "title": "环境与依赖准备",
+      "file": "pom.xml",
+      "dur": "",
+      "sub": "JDK 17 + Tomcat 10.1.59 + Spring 6.2.18 + MyBatis 3.5.19 + Druid 1.2.24（11 个依赖）",
+      "tpl": "env"
+    },
+    {
+      "title": "项目结构",
+      "file": "ssm-student",
+      "dur": "",
+      "sub": "三层架构 + mapper 接口与映射文件 + SSM 调用链",
+      "tpl": "struct"
+    },
+    {
+      "src": "pom.xml",
+      "title": "pom.xml",
+      "file": "pom.xml",
+      "sub": "新增 spring-jdbc + mybatis + mybatis-spring + druid + slf4j-simple（共 11 个依赖）",
+      "dur": "7分钟",
+      "marks": [
+        {
+          "k": "ssm-deps",
+          "from": "<!-- ⑦ spring-jdbc",
+          "to": "</dependency>"
+        }
+      ],
+      "kps": [
+        "ssm-deps"
+      ]
+    },
+    {
+      "src": "init.sql",
+      "title": "init.sql",
+      "file": "src/main/resources/init.sql",
+      "sub": "建库建表脚本（沿用，已建过可跳过）",
+      "dur": "2分钟",
+      "marks": [],
+      "kps": []
+    },
+    {
+      "src": "jdbc.properties",
+      "title": "jdbc.properties",
+      "file": "src/main/resources/jdbc.properties",
+      "sub": "连接四要素 + Druid 连接池参数（注释单独成行，不要写在参数后面）",
+      "dur": "6分钟",
+      "marks": [
+        {
+          "k": "druid-datasource",
+          "from": "# ===== Druid 连接池参数 =====",
+          "to": "druid.maxWait=3000"
+        }
+      ],
+      "kps": [
+        "druid-datasource"
+      ]
+    },
+    {
+      "src": "web.xml",
+      "title": "web.xml",
+      "file": "webapp/WEB-INF/web.xml",
+      "sub": "编码过滤器 + 根容器 + DispatcherServlet（结构不变）",
+      "dur": "6分钟",
+      "marks": [],
+      "kps": []
+    },
+    {
+      "src": "applicationContext.xml",
+      "title": "applicationContext.xml",
+      "file": "src/main/resources/applicationContext.xml",
+      "sub": "SSM 整合核心：数据源 + SqlSessionFactory + Mapper 扫描 + 事务管理器 + 业务层扫描",
+      "dur": "20分钟",
+      "marks": [
+        {
+          "k": "sqlsession-factory",
+          "from": "<!-- ③ SqlSessionFactory",
+          "to": "</bean>"
+        },
+        {
+          "k": "mapper-interface",
+          "from": "<!-- ④ 扫描 Mapper 接口",
+          "to": "</bean>"
+        },
+        {
+          "k": "spring-tx",
+          "from": "<!-- ⑤ 事务管理器",
+          "to": "<tx:annotation-driven transaction-manager=\"transactionManager\"/>"
+        },
+        {
+          "k": "ssm-integration",
+          "from": "<!-- ⑦ 业务层扫描",
+          "to": "</beans>"
+        }
+      ],
+      "kps": [
+        "ssm-integration",
+        "sqlsession-factory",
+        "mapper-interface",
+        "spring-tx"
+      ]
+    },
+    {
+      "src": "spring-mvc.xml",
+      "title": "spring-mvc.xml",
+      "file": "src/main/resources/spring-mvc.xml",
+      "sub": "子容器：只扫描 controller，配置注解驱动 / 静态资源 / 视图解析器",
+      "dur": "8分钟",
+      "marks": [],
+      "kps": []
+    },
+    {
+      "src": "mybatis-config.xml",
+      "title": "mybatis-config.xml",
+      "file": "src/main/resources/mybatis-config.xml",
+      "sub": "MyBatis 全局 settings：驼峰映射、SQL 日志、缓存开关",
+      "dur": "12分钟",
+      "marks": [
+        {
+          "k": "mybatis-config",
+          "from": "<settings>",
+          "to": "</settings>"
+        },
+        {
+          "k": "sql-log",
+          "from": "<setting name=\"logImpl\" value=\"STDOUT_LOGGING\"/>",
+          "to": "<setting name=\"cacheEnabled\" value=\"true\"/>"
+        }
+      ],
+      "kps": [
+        "mybatis-intro",
+        "mybatis-config",
+        "sql-log"
+      ]
+    },
+    {
+      "src": "Student.java",
+      "title": "Student.java",
+      "file": "com/example/ssm/entity/Student.java",
+      "sub": "实体类：属性名与列名按驼峰对应（enrollDate ↔ enroll_date）",
+      "dur": "6分钟",
+      "marks": [],
+      "kps": []
+    },
+    {
+      "src": "StudentMapper.java",
+      "title": "StudentMapper.java",
+      "file": "com/example/ssm/mapper/StudentMapper.java",
+      "sub": "Mapper 接口：只声明方法，含 @Param 多参数与 @Select 注解示例",
+      "dur": "12分钟",
+      "marks": [
+        {
+          "k": "mapper-interface",
+          "from": "public interface StudentMapper",
+          "to": "int deleteBatch(@Param(\"ids\") List<Integer> ids);"
+        },
+        {
+          "k": "mybatis-annotation",
+          "from": "@Select(\"SELECT COUNT(*) FROM student\")",
+          "to": "int countAll();"
+        }
+      ],
+      "kps": [
+        "mapper-interface",
+        "mybatis-annotation"
+      ]
+    },
+    {
+      "src": "StudentMapper.xml",
+      "title": "StudentMapper.xml",
+      "file": "src/main/resources/mapper/StudentMapper.xml",
+      "sub": "映射文件（核心）：resultMap + sql 片段 + 增删改查 + 动态 SQL",
+      "dur": "24分钟",
+      "marks": [
+        {
+          "k": "namespace-binding",
+          "from": "<mapper namespace=\"com.example.ssm.mapper.StudentMapper\">",
+          "to": "<resultMap id=\"BaseResultMap\" type=\"Student\">"
+        },
+        {
+          "k": "result-map",
+          "from": "<resultMap id=\"BaseResultMap\" type=\"Student\">",
+          "to": "<sql id=\"baseColumns\">id, name, gender, age, major, enroll_date</sql>"
+        },
+        {
+          "k": "mapper-xml",
+          "from": "<!-- ④ 按主键查询",
+          "to": "VALUES(#{name}, #{gender}, #{age}, #{major}, #{enrollDate})"
+        },
+        {
+          "k": "param-pass",
+          "from": "<!-- ⑧ 条件查询",
+          "to": "AND name LIKE CONCAT('%', #{name}, '%')"
+        },
+        {
+          "k": "dynamic-sql",
+          "from": "<update id=\"update\" parameterType=\"Student\">",
+          "to": "WHERE id = #{id}\n    </update>"
+        }
+      ],
+      "kps": [
+        "namespace-binding",
+        "mapper-xml",
+        "param-pass",
+        "result-map",
+        "dynamic-sql"
+      ]
+    },
+    {
+      "src": "StudentService.java",
+      "title": "StudentService.java",
+      "file": "com/example/ssm/service/StudentService.java",
+      "sub": "业务层：注入 Mapper 接口，@Transactional 控制事务边界",
+      "dur": "10分钟",
+      "marks": [
+        {
+          "k": "spring-tx",
+          "from": "@Transactional",
+          "to": "studentMapper.insert(student);"
+        }
+      ],
+      "kps": [
+        "spring-tx"
+      ]
+    },
+    {
+      "src": "StudentController.java",
+      "title": "StudentController.java",
+      "file": "com/example/ssm/controller/StudentController.java",
+      "sub": "控制器：只做接收参数 + 调业务 + 选视图，不写任何 SQL",
+      "dur": "12分钟",
+      "marks": [
+        {
+          "k": "ssm-integration",
+          "from": "public String search(Student condition, Model model)",
+          "to": "return \"list\";"
+        },
+        {
+          "k": "mapper-xml",
+          "from": "@PostMapping(\"/save\")",
+          "to": "return \"redirect:/student/list\";"
+        }
+      ],
+      "kps": [
+        "ssm-integration"
+      ]
+    },
+    {
+      "src": "list.jsp",
+      "title": "list.jsp",
+      "file": "webapp/WEB-INF/student/list.jsp",
+      "sub": "列表页：条件查询表单 + 数据表格 + POST 删除",
+      "dur": "14分钟",
+      "marks": [
+        {
+          "k": "dynamic-sql",
+          "from": "<form class=\"search\"",
+          "to": "<button class=\"btn\">🔍 查询</button>"
+        }
+      ],
+      "kps": [
+        "dynamic-sql"
+      ]
+    },
+    {
+      "src": "form.jsp",
+      "title": "form.jsp",
+      "file": "webapp/WEB-INF/student/form.jsp",
+      "sub": "新增 / 修改表单：POST 到 /student/save，隐藏域传 id",
+      "dur": "10分钟",
+      "marks": [],
+      "kps": []
+    },
+    {
+      "src": "style.css",
+      "title": "style.css",
+      "file": "webapp/static/style.css",
+      "sub": "静态资源样式表（含条件查询栏与删除按钮样式）",
+      "dur": "5分钟",
+      "marks": [],
+      "kps": []
+    },
+    {
+      "src": "index.jsp",
+      "title": "index.jsp",
+      "file": "webapp/index.jsp",
+      "sub": "欢迎页：跳转到学生列表页",
+      "dur": "2分钟",
+      "marks": [],
+      "kps": []
+    },
+    {
+      "title": "课堂验证",
+      "file": "-",
+      "dur": "",
+      "sub": "启动信号 + 功能用例 + 事务回滚验证 + SQL 日志",
+      "tpl": "verify"
+    },
+    {
+      "title": "行业标准与最佳实践",
+      "file": "-",
+      "dur": "",
+      "sub": "MyBatis 规范、SQL 注入防范与 8 个高频错误",
+      "tpl": "std"
+    },
+    {
+      "title": "课程小结",
+      "file": "-",
+      "dur": "",
+      "sub": "MyBatis 基础、动态 SQL、SSM 整合与四次课结课总结",
+      "tpl": "summary"
+    }
+  ]
+};
+
+
+/* ============================================================
+   工具函数
+   ============================================================ */
+const state = { step:0, selKp:null };
+const srcCache = {};
+
+function $(id){return document.getElementById(id);}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+function toast(msg, type){
+  const t = $('toast'); t.textContent = msg; t.className = 'toast show ' + (type||'ok');
+  clearTimeout(t._tm); t._tm = setTimeout(()=>{t.className='toast';},2000);
+}
+
+function getSource(id){
+  if(srcCache[id]) return srcCache[id];
+  const el = document.getElementById(id);
+  let raw = el ? el.textContent : '';
+  // 去除首尾空行
+  raw = raw.replace(/<\\\/script>/g,'<\/script>');
+  raw = raw.replace(/\r/g,'').replace(/^\n+/,'').replace(/\n+$/,'');
+  const lines = raw.split('\n');
+  srcCache[id] = lines;
+  return lines;
+}
+
+function copyText(text, btn){
+  if(!TEACHER_MODE){ toast('🔒 学生模式下禁止复制代码，请手动输入以获得最佳学习效果','err'); return; }
+  navigator.clipboard.writeText(text).then(()=>{
+    toast('✅ 代码已复制到剪贴板','ok');
+    if(btn){ const o=btn.textContent; btn.textContent='✅ 已复制'; setTimeout(()=>btn.textContent=o,1200);}
+  }).catch(()=>{
+    // fallback
+    const ta = document.createElement('textarea'); ta.value=text; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+    toast('✅ 代码已复制','ok');
+  });
+}
+
+/* ============================================================
+   语法高亮（自研，白底GitHub Light风格）
+   ============================================================ */
+function hlJava(s, isDir){
+  const KW = ['abstract','assert','boolean','break','byte','case','catch','char','class','const','continue','default','do','double','else','enum','extends','final','finally','float','for','goto','if','implements','import','instanceof','int','interface','long','native','new','package','private','protected','public','return','short','static','strictfp','super','switch','synchronized','this','throw','throws','transient','try','void','volatile','while',
+             'true','false','null',
+             'String','Integer','Boolean','Double','Float','Long','Object','System','out','println','print','request','response','session','application','pageContext','config','out','page','exception'];
+  let out='',buf='',i=0,inStr=null;
+  const flush=()=>{if(buf){out+='<span class="tok-jspcode">'+esc(buf)+'</span>';buf='';}};
+  const flushKw=()=>{
+    if(!buf){return;}
+    if(/^\d/.test(buf)||/^0x[\da-f]+$/i.test(buf)){out+='<span class="tok-num">'+esc(buf)+'</span>';}
+    else if(KW.indexOf(buf)>=0){out+='<span class="tok-kw">'+esc(buf)+'</span>';}
+    else out+='<span class="tok-jspcode">'+esc(buf)+'</span>';
+    buf='';
+  };
+  while(i<s.length){
+    const c=s[i];
+    if(inStr){
+      buf+=c;
+      if(c===inStr&&s[i-1]!=='\\'){flush();inStr=null;}
+      i++;continue;
+    }
+    if(c==='"'||c==="'"){flushKw();buf+=c;inStr=c;i++;continue;}
+    if(c==='/'&&s[i+1]==='/'){flushKw();const e=s.indexOf('\n',i);out+='<span class="tok-cmt">'+esc(e<0?s.slice(i):s.slice(i,e))+'</span>';if(e<0)return out;i=e;continue;}
+    if(c==='/'&&s[i+1]==='*'){flushKw();const e=s.indexOf('*/',i+2);const end=e<0?s.length:e+2;out+='<span class="tok-cmt">'+esc(s.slice(i,end))+'</span>';i=end;continue;}
+    if(/[A-Za-z_$]/.test(c)){buf+=c;i++;continue;}
+    if(/\d/.test(c)&&(!buf||/[\d.]$/.test(buf))){buf+=c;i++;continue;}
+    if(/[\w.]/.test(c)){buf+=c;i++;continue;}
+    flushKw();
+    if(/\s/.test(c)){buf+=c;flush();i++;continue;}
+    out+='<span class="tok-punc">'+esc(c)+'</span>';i++;
+  }
+  if(inStr){out+='<span class="tok-str">'+esc(buf)+'</span>';}else{flushKw();}
+  return out;
+}
+function renderJsp(m){
+  const open=m.slice(0,3); let rest=m.slice(3,-2); if('@!='.indexOf(m[2])>=0){return '<span class="tok-dir">'+esc(open)+'</span>'+hlJava(rest,open==='<%@')+'<span class="tok-dir">%&gt;</span>';}
+  return '<span class="tok-jsp">'+esc(open)+'</span>'+hlJava(rest,false)+'<span class="tok-jsp">%&gt;</span>';
+}
+function renderTag(t){
+  const m=t.match(/^<\/?([a-zA-Z][\w:-]*)/);if(!m)return esc(t);
+  const rest=t.slice(m[0].length);
+  const re2=/("[^"]*"|'[^']*')|([a-zA-Z_:][\w:.-]*)(\s*=\s*)|(\/?>)|(\s+)|([^\s"'>=/]+)/g;
+  let out2='',last=0,mm;
+  while((mm=re2.exec(rest))){
+    out2+=esc(rest.slice(last,mm.index));
+    if(mm[1])out2+='<span class="tok-str">'+esc(mm[1])+'</span>';
+    else if(mm[2])out2+='<span class="tok-attr">'+esc(mm[2])+'</span><span class="tok-punc">'+esc(mm[3])+'</span>';
+    else if(mm[4])out2+='<span class="tok-punc">'+esc(mm[4])+'</span>';
+    else if(mm[5])out2+=mm[5];
+    else out2+=esc(mm[6]);
+    last=re2.lastIndex;
+  }
+  out2+=esc(rest.slice(last));
+  return '<span class="tok-tag">'+esc(m[0])+'</span>'+out2;
+}
+function tokenizeText(text){
+  let html='',buf='',i=0,pending=null;
+  const flush=()=>{if(buf){html+=esc(buf);buf='';}};
+  while(i<text.length){
+    const c=text[i];
+    if(c==='<'&&text.startsWith('<!--',i)){const e=text.indexOf('-->',i+4);const end=e>=0?e+3:text.length;flush();html+='<span class="tok-cmt">'+esc(text.slice(i,end))+'</span>';i=end;continue;}
+    if(c==='<'&&text.startsWith('<%',i)){
+      const e=text.indexOf('%>',i+2);
+      if(e<0){let open='<%',body=text.slice(i+2);if('@!='.indexOf(body[0])>=0){open='<%'+body[0];body=body.slice(1);}flush();const cls=(open==='<%@')?'tok-dir':'tok-jsp';html+='<span class="'+cls+'">'+esc(open)+'</span>'+hlJava(body,open==='<%@');pending={cls,dir:open==='<%@'};i=text.length;continue;}
+      flush();html+=renderJsp(text.slice(i,e+2));i=e+2;continue;
+    }
+    if(c==='$'&&text[i+1]==='{'){const e=text.indexOf('}',i+2);if(e>=0){flush();html+='<span class="tok-el">'+esc(text.slice(i,e+1))+'</span>';i=e+1;continue;}}
+    if(c==='<'&&(text[i+1]==='/'||/[A-Za-z]/.test(text[i+1]||''))){
+      let j=i+1,q=null;while(j<text.length){const ch=text[j];if(q){if(ch===q)q=null;}else if(ch==='"'||ch==="'"){q=ch;}else if(ch==='>'){break;}j++;}
+      if(j<text.length){flush();html+=renderTag(text.slice(i,j+1));i=j+1;continue;}
+    }
+    if(c==='"'||c==="'"){const e=text.indexOf(c,i+1);if(e>=0){flush();html+='<span class="tok-str">'+esc(text.slice(i,e+1))+'</span>';i=e+1;continue;}}
+    buf+=c;i++;
+  }
+  flush();return{html,pending};
+}
+function commentMask(lines){
+  const mask=new Array(lines.length).fill(false);let inC=false;
+  for(let i=0;i<lines.length;i++){const t=lines[i].trim();if(!inC){if(t.indexOf('<%--')===0){inC=true;mask[i]=true;if(t.indexOf('--%>',4)>=0)inC=false;}}else{mask[i]=true;if(t.slice(-4)==='--%>')inC=false;}}
+  return mask;
+}
+function highlightCode(lines){
+  const mask=commentMask(lines);const res=[];const st={open:false,cls:'tok-jsp',dir:false};
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i];
+    if(mask[i]){res.push('<span class="tok-cmt">'+esc(line)+'</span>');continue;}
+    let seg=line,html='';
+    if(st.open){
+      const e=seg.indexOf('%>');
+      if(e>=0){html+='<span class="'+st.cls+'">'+hlJava(seg.slice(0,e),st.dir)+'</span><span class="'+st.cls+'">%&gt;</span>';seg=seg.slice(e+2);st.open=false;}
+      else{html+='<span class="'+st.cls+'">'+hlJava(seg,st.dir)+'</span>';res.push(html||'&nbsp;');continue;}
+    }
+    const r=tokenizeText(seg);html+=r.html;if(r.pending){st.open=true;st.cls=r.pending.cls;st.dir=r.pending.dir;}
+    res.push(html||'&nbsp;');
+  }
+  return res;
+}
+
+/* ============================================================
+   标记解析
+   ============================================================ */
+function resolveMarks(lines, marks){
+  const out=[];
+  (marks||[]).forEach(m=>{
+    let s=-1;for(let i=0;i<lines.length;i++){if(lines[i].indexOf(m.from)>=0){s=i;break;}}
+    if(s<0)return;let e=s;
+    if(m.to){for(let i=s;i<lines.length;i++){if(lines[i].indexOf(m.to)>=0){e=i;break;}}}
+    e+=(m.plus||0);if(e>lines.length-1)e=lines.length-1;
+    out.push({s,e,k:m.k});
+  });
+  return out;
+}
+
+/* ============================================================
+   步骤索引查找
+   ============================================================ */
+function kpStepIndex(kp){
+  const steps=COURSE.steps;
+  for(let i=0;i<steps.length;i++){if(steps[i].type==='code'&&(steps[i].kps||[]).indexOf(kp)>=0)return i;}
+  return -1;
+}
+function kpList(){
+  const seen=[],out=[];
+  COURSE.steps.forEach(s=>{(s.kps||[]).forEach(k=>{if(seen.indexOf(k)<0){seen.push(k);out.push(k);}});});
+  return out;
+}
+
+/* ============================================================
+   渲染步骤轨道
+   ============================================================ */
+function renderRail(){
+  const rail=$('rail');rail.innerHTML='';
+  COURSE.steps.forEach((s,i)=>{
+    const b=document.createElement('button');
+    b.className='stepchip'+(i===state.step?' active':'')+(i<state.step?' done':'');
+    const isCode=s.type==='code';
+    b.innerHTML='<span class="n">'+(i+1)+'</span>'+s.title;
+    b.onclick=()=>{state.step=i;state.selKp=null;render();window.scrollTo({top:0,behavior:'smooth'});};
+    rail.appendChild(b);
+  });
+  const act=rail.querySelector('.active');if(act&&act.scrollIntoView)act.scrollIntoView({block:'nearest',inline:'center'});
+}
+
+/* ============================================================
+   知识点卡片
+   ============================================================ */
+function kpCard(kp){
+  const meta=COURSE.KPMETA[kp];if(!meta)return '';
+  const cat=COURSE.categories[meta.cat];
+  const tpl=$('kp-'+kp);const inner=tpl?tpl.innerHTML:'<p>（未找到该知识点内容）</p>';
+  // 处理相关知识点跳转
+  const wrap=document.createElement('div');wrap.innerHTML=inner;
+  wrap.querySelectorAll('.kplink').forEach(el=>{
+    el.onclick=()=>{const target=el.dataset.jump;const si=kpStepIndex(target);
+      if(si>=0){state.step=si;state.selKp=target;render();setTimeout(()=>{const chip=document.querySelector('.kchip.on');if(chip)chip.scrollIntoView({block:'center',behavior:'smooth'});},60);}};
+  });
+  return '<div class="kpcard"><div class="kpcard-head" style="background:'+cat.bg+'"><span class="ic">'+cat.icon+'</span><span class="tt">'+meta.title+'</span><span class="cat" style="color:'+cat.color+';background:#fff;border:1px solid '+cat.color+'33">'+cat.name+'</span></div><div class="kpcard-body">'+wrap.innerHTML+'</div></div>';
+}
+
+function renderKpPanel(){
+  const body=$('kpBody');const chips=$('kpChips');
+  const st=COURSE.steps[state.step];
+  const kps=st.kps||[];
+  chips.innerHTML=kps.map(k=>{
+    const meta=COURSE.KPMETA[k],cat=COURSE.categories[meta.cat];
+    return '<button class="kchip'+(state.selKp===k?' on':'')+'" data-kp="'+k+'">'+cat.icon+' '+meta.title+'</button>';
+  }).join('');
+  chips.querySelectorAll('.kchip').forEach(b=>{b.onclick=()=>{state.selKp=b.dataset.kp;renderKpPanel();};});
+  const sel=state.selKp;
+  if(sel&&kps.indexOf(sel)>=0){
+    const idx=kps.indexOf(sel);
+    body.innerHTML=kpCard(sel);body.scrollTop=0;
+    $('kpPrev').disabled=false;$('kpNext').disabled=false;
+    $('kpPrev').dataset.idx=idx;$('kpNext').dataset.idx=idx;
+    document.querySelectorAll('.cl.clickable').forEach(el=>{el.classList.toggle('active',(el.dataset.k||'').split(' ').indexOf(sel)>=0);});
+  }else{
+    body.innerHTML='<div class="kp-empty"><span class="big">👈</span>点击左侧<b>带图标的代码行</b><br>这里就会显示对应的完整知识点<br><br><span style="color:#b8c2cf;font-size:12.5px;">也可以点上方标签直接查看</span></div>';
+    $('kpPrev').disabled=true;$('kpNext').disabled=true;
+    document.querySelectorAll('.cl.clickable').forEach(el=>el.classList.remove('active'));
+  }
+}
+
+/* ============================================================
+   渲染代码步骤
+   ============================================================ */
+function renderCodeStep(s,host){
+  const lines=getSource(s.src);const marks=resolveMarks(lines,s.marks);
+  const lineK=lines.map((_,i)=>marks.filter(m=>i>=m.s&&i<=m.e).map(m=>m.k));
+  const htmls=highlightCode(lines);
+  const catsInStep=[];(s.kps||[]).forEach(k=>{const c=COURSE.KPMETA[k].cat;if(catsInStep.indexOf(c)<0)catsInStep.push(c);});
+  const legend=catsInStep.map(c=>{const cat=COURSE.categories[c];return '<span class="lg" style="border-color:'+cat.color+'33"><b>'+cat.icon+'</b>'+cat.name+'</span>';}).join('')+'<span class="lg" style="border-color:#d9e0ea"><b>▎</b>左侧色条 = 该行含知识点</span>';
+
+  let codeHtml='';
+  htmls.forEach((h,i)=>{
+    const ks=lineK[i];const hasK=ks.length>0;
+    const mainCat=hasK?COURSE.KPMETA[ks[0]].cat:'';
+    const icon=hasK?COURSE.categories[mainCat].icon:'';
+    codeHtml+='<div class="cl'+(hasK?' clickable marked k-'+mainCat:'')+'"'+(hasK?' data-k="'+ks.join(' ')+'" data-line="'+(i+1)+'"':'')+'><span class="ic">'+icon+'</span><span class="ln">'+(i+1)+'</span><code class="src">'+h+'</code></div>';
+  });
+
+  const guideHtml=s.guide?('<div class="guide-box"><h4>🧭 本步操作指引</h4><ol>'+s.guide.map(g=>'<li>'+g+'</li>').join('')+'</ol></div>'):'';
+
+  host.innerHTML=
+    '<div class="card"><div class="step-head"><span class="step-kind code">'+s.kind+'</span><div><h2 class="step-title">'+s.title+'</h2><div class="step-sub">'+s.sub+'</div></div><div class="meta"><span class="pill file">📄 '+s.file+'</span><span class="pill time">⏱ '+s.dur+'</span><span class="pill">🧩 '+(s.kps||[]).length+' 个知识点</span></div></div></div>'+
+    '<div class="workbench"><div class="left-col">'+guideHtml+
+      '<div class="code-panel"><div class="code-head"><div class="filedot"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div><div class="code-file">'+s.file+'<small>'+s.fileNote+'</small></div><div class="codeacts"><button class="mini-btn" id="btnCopy"'+(TEACHER_MODE?'':' disabled')+'>📋 复制代码</button><button class="mini-btn" id="btnClear">✖ 取消选中</button></div></div>'+
+      '<div class="legend">'+legend+'</div><div class="code-body" id="codeBody">'+codeHtml+'</div></div></div>'+
+      '<aside class="kp-panel"><div class="kp-head"><span class="t">📖 知识点解析</span><span class="hint">点左侧代码行 → 看完整讲解</span><div class="kp-nav"><button id="kpPrev" disabled>◀ 上一个</button><button id="kpNext" disabled>下一个 ▶</button></div></div><div class="kp-chips" id="kpChips"></div><div class="kp-body" id="kpBody"></div></aside></div>'+
+      navRow();
+
+  host.querySelectorAll('.cl.clickable').forEach(el=>{
+    el.onclick=()=>{const ks=(el.dataset.k||'').split(' ');state.selKp=ks[0];renderKpPanel();if(el.scrollIntoView)el.scrollIntoView({block:'nearest'});};
+  });
+  $('btnClear').onclick=()=>{state.selKp=null;renderKpPanel();};
+  $('btnCopy').onclick=(e)=>{copyText(lines.join('\n'),e.currentTarget);};
+  $('kpPrev').onclick=()=>{const kps=s.kps||[];let i=kps.indexOf(state.selKp);if(i<0)i=0;state.selKp=kps[(i-1+kps.length)%kps.length];renderKpPanel();};
+  $('kpNext').onclick=()=>{const kps=s.kps||[];let i=kps.indexOf(state.selKp);if(i<0)i=-1;state.selKp=kps[(i+1)%kps.length];renderKpPanel();};
+  bindNav();
+  renderKpPanel();
+}
+
+function navRow(){
+  const i=state.step,total=COURSE.steps.length;
+  return '<div class="navrow"><button id="navPrev"'+(i<=0?' disabled':'')+'>◀ 上一步</button><button id="navNext" class="primary"'+(i>=total-1?' disabled':'')+'>下一步 ▶</button></div>';
+}
+function bindNav(){
+  const pv=$('navPrev'),nx=$('navNext');
+  if(pv)pv.onclick=()=>{if(state.step>0){state.step--;state.selKp=null;render();window.scrollTo({top:0,behavior:'smooth'});}};
+  if(nx)nx.onclick=()=>{if(state.step<COURSE.steps.length-1){state.step++;state.selKp=null;render();window.scrollTo({top:0,behavior:'smooth'});}};
+}
+
+/* ============================================================
+   渲染信息步骤
+   ============================================================ */
+function renderInfoStep(s,host){
+  const tpl=$(s.tpl);const inner=tpl?tpl.innerHTML:'<p>内容缺失</p>';
+  host.innerHTML='<div class="card"><div class="step-head"><span class="step-kind '+(s.kind==='环境准备'?'env':s.kind==='行业标准'?'std':'')+'">'+s.kind+'</span><div><h2 class="step-title">'+s.title+'</h2><div class="step-sub">'+s.sub+'</div></div></div><div class="info-section">'+inner+'</div></div>'+navRow();
+  bindNav();
+  if(s.sumGrid){
+    const grid=document.getElementById(s.sumGrid);
+    if(grid){
+      const wrap=grid.previousElementSibling;
+      if(wrap){const h=wrap.querySelector('h4');if(h)h.textContent='📚 本课知识点全景（共 '+kpList().length+' 个，点击卡片可跳回对应代码位置）';}
+      grid.innerHTML=kpList().map(k=>{
+        const meta=COURSE.KPMETA[k],cat=COURSE.categories[meta.cat];
+        return '<div class="kitem" data-kp="'+k+'"><span class="ic">'+cat.icon+'</span><div><div class="kt">'+meta.title+'</div><div class="kc">'+cat.name+' ｜ 位于步骤 '+(kpStepIndex(k)+1)+'</div></div></div>';
+      }).join('');
+      grid.querySelectorAll('.kitem').forEach(el=>{el.onclick=()=>{const kp=el.dataset.kp;const si=kpStepIndex(kp);if(si<0)return;state.step=si;state.selKp=kp;render();setTimeout(()=>{const chip=document.querySelector('.kchip.on');if(chip)chip.scrollIntoView({block:'center',behavior:'smooth'});},60);};});
+    }
+  }
+}
+
+/* ============================================================
+   主渲染
+   ============================================================ */
+function render(){
+  renderRail();
+  const stage=$('stage');
+  const s=COURSE.steps[state.step];
+  if(s.type==='code')renderCodeStep(s,stage);else renderInfoStep(s,stage);
+  // 更新教师模式显示
+  $('tmode').textContent=TEACHER_MODE?'✅ 教师模式：开启':'🛡️ 教师模式：关闭';
+  $('tmode').className='tmode'+(TEACHER_MODE?' on':'');
+  document.body.classList.toggle('student-mode',!TEACHER_MODE);
+}
+
+/* ============================================================
+   学生模式复制拦截
+   ============================================================ */
+document.addEventListener('contextmenu',e=>{if(!TEACHER_MODE){e.preventDefault();toast('🔒 学生模式下禁止右键菜单','warn');}});
+document.addEventListener('dragstart',e=>{if(!TEACHER_MODE)e.preventDefault();});
+document.addEventListener('copy',e=>{if(!TEACHER_MODE){e.preventDefault();toast('🔒 学生模式下禁止复制代码，请手动输入以获得最佳学习效果','err');}});
+document.addEventListener('cut',e=>{if(!TEACHER_MODE)e.preventDefault();});
+document.addEventListener('keydown',e=>{
+  if(TEACHER_MODE)return;
+  const k=e.key.toLowerCase();
+  if((e.ctrlKey||e.metaKey)&&(k==='c'||k==='a'||k==='s'||k==='p'||k==='u')){e.preventDefault();toast('🔒 学生模式下该快捷键已禁用','warn');}
+  if(k==='f12'||(e.ctrlKey&&e.shiftKey&&(k==='i'||k==='j'||k==='c'))){e.preventDefault();toast('🔒 学生模式下禁止打开开发者工具','warn');}
+});
+document.addEventListener('mouseup',()=>{if(!TEACHER_MODE)window.getSelection().removeAllRanges();});
+if(!TEACHER_MODE&&navigator.clipboard){
+  navigator.clipboard.writeText=()=>Promise.reject('student mode');
+}
+
+
+/* ============ 构建注入：兼容补丁 ============ */
+(function(){
+  // 兼容数组三元组 marks [startLine, endLine, kpId] (1-based)
+  var _origResolve = resolveMarks;
+  resolveMarks = function(lines, marks){
+    var arr=[];
+    (marks||[]).forEach(function(m){
+      if(Array.isArray(m)&&m.length>=3){
+        var s=m[0]-1,e=m[1]-1,k=m[2];
+        if(s<0)s=0; if(e>=lines.length)e=lines.length-1;
+        arr.push({s:s,e:e,k:k});
+      } else {
+        var s=-1; for(var i=0;i<lines.length;i++){if(lines[i].indexOf(m.from)>=0){s=i;break;}}
+        if(s<0)return; var e=s;
+        if(m.to){for(var i=s;i<lines.length;i++){if(lines[i].indexOf(m.to)>=0){e=i;break;}}}
+        e+=(m.plus||0); if(e>lines.length-1)e=lines.length-1;
+        arr.push({s:s,e:e,k:m.k});
+      }
+    });
+    return arr;
+  };
+})();
+
+// 补齐步骤字段
+(function(){
+  var FTM={'.xml':'配置文件','.jsp':'JSP 页面','.java':'Java 类','.sql':'SQL 脚本','.properties':'配置文件','.html':'HTML 页面'};
+  var KM={'tpl-goal':'学习目标','tpl-env':'环境准备','tpl-struct':'项目结构','tpl-verify':'效果验证','tpl-std':'编码规范','tpl-summary':'课时小结'};
+  COURSE.steps.forEach(function(s){
+    var isCode=!!s.src;
+    if(!s.type)s.type=isCode?'code':'info';
+    if(isCode){
+      s.kind='代码实操';
+      if(!s.fileNote){var d=s.file.lastIndexOf('.');s.fileNote=d>=0?(FTM[s.file.substring(d)]||'文件'):'';}
+      if(s.src&&s.src.indexOf('src-')!==0)s.src='src-'+s.src;
+      if(!s.sub)s.sub=''; if(!s.dur)s.dur='';
+    }else{
+      if(s.tpl&&s.tpl.indexOf('tpl-')!==0)s.tpl='tpl-'+s.tpl;
+      if(KM[s.tpl])s.kind=KM[s.tpl];
+      if(s.tpl==='tpl-summary')s.sumGrid='sumGrid2';
+    }
+  });
+})();
+
+
+/* ============ 信息步骤模板 ============ */
+</script>
+<script type="text/html" id="tpl-goal">
+
+<h3>🎯 总目标</h3>
+<p>完成贯穿项目 <b>学生信息管理系统（ssm-student）</b>的最后一版：用 <b>MyBatis</b> 替换手写 JDBC，并与 <b>Spring + Spring MVC</b> 整合为标准的 <b>SSM 三层架构</b>，实现完整的增删改查。</p>
+
+<h3>📌 目标概述</h3>
+<div class="kpi-row">
+  <div class="kpi"><div class="v">4×40 分钟</div><div class="l">共 160 分钟</div></div>
+  <div class="kpi"><div class="v">16 个</div><div class="l">工程文件</div></div>
+  <div class="kpi"><div class="v">11 个</div><div class="l">Maven 依赖</div></div>
+  <div class="kpi"><div class="v">15 个</div><div class="l">核心知识点</div></div>
+</div>
+<ul>
+  <li>理解 <b>MyBatis 简介</b>：半自动 ORM 的定位，以及与原生 JDBC 的对比；</li>
+  <li>掌握 <b>MyBatis 基础</b>：全局配置文件、SqlSessionFactoryBean、Mapper 接口与 namespace 绑定、映射文件；</li>
+  <li>掌握 <b>参数传递</b>：<code>#{}</code> 与 <code>${}</code> 的区别与 SQL 注入防范；</li>
+  <li>掌握 <b>结果映射</b>：resultMap、驼峰自动映射、<code>&lt;sql&gt;</code> 片段复用；</li>
+  <li>掌握 <b>动态 SQL</b>：<code>&lt;if&gt;</code>、<code>&lt;where&gt;</code>、<code>&lt;set&gt;</code>、<code>&lt;foreach&gt;</code>；</li>
+  <li>掌握 <b>SSM 整合</b>：数据源、事务、Mapper 扫描的配置与容器分工。</li>
+</ul>
+
+<h3>🖥️ 最终预览效果</h3>
+<p><b>① 学生列表页：条件查询 + 增删改查，数据全部来自 MyBatis</b></p>
+<div class="browser-mock">
+  <div class="browser-bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i>
+  <div class="browser-url">http://localhost:8080/ssm-student/student/list</div></div>
+  <div class="browser-body">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div style="font-size:16px;font-weight:700;color:#24292f;">👨‍🎓 学生信息管理系统 · SSM 版</div>
+      <div><span style="background:#0969da;color:#fff;padding:5px 10px;border-radius:5px;font-size:12px;">➕ 新增学生</span></div>
+    </div>
+    <div style="display:flex;gap:6px;margin-bottom:10px;">
+      <div style="flex:1;border:1px solid #d0d7de;border-radius:5px;padding:6px;font-size:12px;color:#8b949e;">姓名（模糊）</div>
+      <div style="flex:1;border:1px solid #d0d7de;border-radius:5px;padding:6px;font-size:12px;color:#8b949e;">专业</div>
+      <div style="background:#0969da;color:#fff;padding:6px 12px;border-radius:5px;font-size:12px;">🔍 查询</div>
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:13px;">
+      <tr style="background:#f6f8fa;">
+        <th style="border:1px solid #d0d7de;padding:6px;">学号</th>
+        <th style="border:1px solid #d0d7de;padding:6px;">姓名</th>
+        <th style="border:1px solid #d0d7de;padding:6px;">专业</th>
+        <th style="border:1px solid #d0d7de;padding:6px;">入学日期</th>
+        <th style="border:1px solid #d0d7de;padding:6px;">操作</th>
+      </tr>
+      <tr>
+        <td style="border:1px solid #d0d7de;padding:6px;text-align:center;">1</td>
+        <td style="border:1px solid #d0d7de;padding:6px;text-align:center;">张三</td>
+        <td style="border:1px solid #d0d7de;padding:6px;text-align:center;">计算机科学与技术</td>
+        <td style="border:1px solid #d0d7de;padding:6px;text-align:center;">2024-09-01</td>
+        <td style="border:1px solid #d0d7de;padding:6px;text-align:center;color:#0969da;">修改 / 删除</td>
+      </tr>
+    </table>
+  </div>
+</div>
+<p style="margin-top:20px;"><b>② 控制台打印的真实 SQL 日志（MyBatis 执行痕迹）</b></p>
+<div class="browser-mock">
+  <div class="browser-bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i>
+  <div class="browser-url">IntelliJ IDEA · Run 控制台</div></div>
+  <div class="browser-body">
+<pre style="margin:0;font-size:12px;line-height:1.75;color:#24292f;">==&gt;  Preparing: SELECT id, name, gender, age, major, enroll_date FROM student ORDER BY id
+==&gt; Parameters:
+&lt;==      Total: 3
+==&gt;  Preparing: INSERT INTO student(name, gender, age, major, enroll_date) VALUES(?,?,?,?,?)
+==&gt; Parameters: 赵六(String), 女(String), 20(Integer), 人工智能(String), 2025-09-01(LocalDate)
+&lt;==    Updates: 1</pre>
+  </div>
+</div>
+
+<h3>✅ 验收清单</h3>
+<ul>
+<li>🔲 启动 Tomcat 不报错，控制台出现 Druid 初始化与 MyBatis 的 SQL 日志；</li>
+<li>🔲 访问 <code>/student/list</code> 显示 3 条学生数据；</li>
+<li>🔲 条件查询：姓名输入"张"、专业留空，能查出张三（动态 SQL 生效）；</li>
+<li>🔲 新增一条记录成功，且控制台能看到 INSERT 语句与参数；</li>
+<li>🔲 修改记录成功且只更新填写的字段（<code>&lt;set&gt;</code> 生效）；</li>
+<li>🔲 删除记录成功，数据表少一行；</li>
+<li>🔲 <code>StudentService</code> 上的 <code>@Transactional</code> 生效（故意抛异常时数据回滚）。</li>
+</ul>
+
+</script>
+<script type="text/html" id="tpl-env">
+
+<h3>🧰 环境准备概要</h3>
+<p>本课是贯穿项目的最后一版：数据库、Tomcat、JDK 全部沿用，<b>新增 MyBatis 相关 4 个依赖</b>，并新增 <code>mybatis-config.xml</code> 与 <code>mapper/</code> 目录。</p>
+
+<h3>🛠️ 开发环境要求</h3>
+<table class="envt">
+<tr><th>组件</th><th>版本</th><th>说明</th></tr>
+<tr><td>JDK</td><td><b>17 LTS</b></td><td>Spring 6.x / MyBatis 3.5.x 基线</td></tr>
+<tr><td>IDE</td><td><b>IntelliJ IDEA 2024.1</b></td><td>Ultimate / Community 均可</td></tr>
+<tr><td>Tomcat</td><td><b>10.1.59</b></td><td>Jakarta EE 10，包名 jakarta.*</td></tr>
+<tr><td>Maven</td><td><b>3.9+</b></td><td>IDEA 内置即可</td></tr>
+<tr><td>MySQL</td><td><b>8.0.x</b></td><td>沿用 student_db</td></tr>
+<tr><td>Spring</td><td><b>6.2.18</b></td><td>spring-webmvc + spring-jdbc</td></tr>
+<tr><td>MyBatis</td><td><b>3.5.19</b></td><td>+ mybatis-spring 3.0.4</td></tr>
+<tr><td>Druid</td><td><b>1.2.24</b></td><td>连接池</td></tr>
+</table>
+
+<h3>📦 本次新增的 Maven 依赖（pom.xml 共 11 个坐标）</h3>
+<pre class="kpcode"><span class="c-cmt">&lt;!-- ⑦ spring-jdbc：提供事务管理器，并带入 spring-tx --&gt;</span>
+<span class="c-tag">&lt;dependency&gt;</span>
+  <span class="c-tag">&lt;groupId&gt;</span>org.springframework<span class="c-tag">&lt;/groupId&gt;</span>
+  <span class="c-tag">&lt;artifactId&gt;</span>spring-jdbc<span class="c-tag">&lt;/artifactId&gt;</span>
+  <span class="c-tag">&lt;version&gt;</span>6.2.18<span class="c-tag">&lt;/version&gt;</span>
+<span class="c-tag">&lt;/dependency&gt;</span>
+
+<span class="c-cmt">&lt;!-- ⑧ MyBatis 核心 --&gt;</span>
+<span class="c-tag">&lt;dependency&gt;</span>
+  <span class="c-tag">&lt;groupId&gt;</span>org.mybatis<span class="c-tag">&lt;/groupId&gt;</span>
+  <span class="c-tag">&lt;artifactId&gt;</span>mybatis<span class="c-tag">&lt;/artifactId&gt;</span>
+  <span class="c-tag">&lt;version&gt;</span>3.5.19<span class="c-tag">&lt;/version&gt;</span>
+<span class="c-tag">&lt;/dependency&gt;</span>
+
+<span class="c-cmt">&lt;!-- ⑨ Spring 与 MyBatis 的粘合层 --&gt;</span>
+<span class="c-tag">&lt;dependency&gt;</span>
+  <span class="c-tag">&lt;groupId&gt;</span>org.mybatis<span class="c-tag">&lt;/groupId&gt;</span>
+  <span class="c-tag">&lt;artifactId&gt;</span>mybatis-spring<span class="c-tag">&lt;/artifactId&gt;</span>
+  <span class="c-tag">&lt;version&gt;</span>3.0.4<span class="c-tag">&lt;/version&gt;</span>
+<span class="c-tag">&lt;/dependency&gt;</span>
+
+<span class="c-cmt">&lt;!-- ⑩ Druid 连接池 --&gt;</span>
+<span class="c-tag">&lt;dependency&gt;</span>
+  <span class="c-tag">&lt;groupId&gt;</span>com.alibaba<span class="c-tag">&lt;/groupId&gt;</span>
+  <span class="c-tag">&lt;artifactId&gt;</span>druid<span class="c-tag">&lt;/artifactId&gt;</span>
+  <span class="c-tag">&lt;version&gt;</span>1.2.24<span class="c-tag">&lt;/version&gt;</span>
+<span class="c-tag">&lt;/dependency&gt;</span>
+
+<span class="c-cmt">&lt;!-- ⑪ 日志实现：让 Druid 与 MyBatis 日志正常输出 --&gt;</span>
+<span class="c-tag">&lt;dependency&gt;</span>
+  <span class="c-tag">&lt;groupId&gt;</span>org.slf4j<span class="c-tag">&lt;/groupId&gt;</span>
+  <span class="c-tag">&lt;artifactId&gt;</span>slf4j-simple<span class="c-tag">&lt;/artifactId&gt;</span>
+  <span class="c-tag">&lt;version&gt;</span>2.0.9<span class="c-tag">&lt;/version&gt;</span>
+<span class="c-tag">&lt;/dependency&gt;</span></pre>
+
+<div class="warn"><b>⚠️ 三个版本坑：</b>
+<ul>
+<li><code>mybatis-spring</code> 必须用 <b>3.0.x</b>：2.x 只适配 Spring 5，配 Spring 6 会抛 <code>NoClassDefFoundError</code>；</li>
+<li><code>druid</code> 建议 1.2.20 以上，低版本对 Jakarta 与 JDK 17 支持不全；</li>
+<li>数据库驱动用 <code>com.mysql:mysql-connector-j</code>（8.x 新坐标），不要再写旧坐标 <code>mysql:mysql-connector-java</code>。</li>
+</ul></div>
+
+</script>
+<script type="text/html" id="tpl-struct">
+
+<h2 style="margin:0 0 12px;color:#0969da;">📁 学生信息管理系统（ssm-student）项目结构</h2>
+<p style="line-height:1.8;color:#57606a;margin:0 0 14px;">新增 <b>mapper</b> 包（接口）与 <b>resources/mapper</b> 目录（映射文件）、<b>mybatis-config.xml</b>；删除自写的 <code>JdbcUtil</code> 与 <code>StudentDao</code> 实现类，DAO 层由 MyBatis 接管。</p>
+
+<div class="tree">
+<span class="dir">ssm-student/</span>
+├── <span class="file">pom.xml</span>                              <span class="note"># Maven 依赖（11 个）</span>
+└── <span class="dir">src/main/</span>
+    ├── <span class="dir">java/com/example/ssm/</span>
+    │   ├── <span class="dir">entity/</span>
+    │   │   └── <span class="file">Student.java</span>                 <span class="note"># 实体类 @DateTimeFormat</span>
+    │   ├── <span class="dir">mapper/</span>
+    │   │   └── <span class="file">StudentMapper.java</span>          <span class="note"># Mapper 接口（无需实现类）</span>
+    │   ├── <span class="dir">service/</span>
+    │   │   └── <span class="file">StudentService.java</span>          <span class="note"># 业务层 @Transactional</span>
+    │   └── <span class="dir">controller/</span>
+    │       └── <span class="file">StudentController.java</span>       <span class="note"># 控制器（只调 Service）</span>
+    ├── <span class="dir">resources/</span>
+    │   ├── <span class="file">applicationContext.xml</span>            <span class="note"># 数据源 + SqlSessionFactory + Mapper 扫描 + 事务</span>
+    │   ├── <span class="file">spring-mvc.xml</span>                   <span class="note"># MVC 组件</span>
+    │   ├── <span class="file">mybatis-config.xml</span>               <span class="note"># MyBatis 全局 settings</span>
+    │   ├── <span class="file">jdbc.properties</span>                   <span class="note"># 连接四要素 + Druid 参数</span>
+    │   ├── <span class="file">init.sql</span>                          <span class="note"># 建库建表脚本</span>
+    │   └── <span class="dir">mapper/</span>
+    │       └── <span class="file">StudentMapper.xml</span>           <span class="note"># 映射文件（SQL + 动态 SQL）</span>
+    └── <span class="dir">webapp/</span>
+        ├── <span class="file">index.jsp</span>                           <span class="note"># 欢迎页</span>
+        ├── <span class="dir">static/</span>
+        │   └── <span class="file">style.css</span>                     <span class="note"># 静态资源</span>
+        └── <span class="dir">WEB-INF/</span>
+            ├── <span class="file">web.xml</span>                       <span class="note"># 编码过滤器 + 父子容器 + DispatcherServlet</span>
+            └── <span class="dir">student/</span>
+                ├── <span class="file">list.jsp</span>                  <span class="note"># 列表页（含条件查询）</span>
+                └── <span class="file">form.jsp</span>                  <span class="note"># 新增 / 修改表单页</span>
+</div>
+
+<h3 style="color:#0969da;margin-top:20px;">🔗 SSM 三层调用链</h3>
+<table class="envt">
+<tr><th>层</th><th>组件</th><th>容器</th><th>职责</th></tr>
+<tr><td>Web 层</td><td>StudentController</td><td>子容器</td><td>接收参数、调业务、选视图</td></tr>
+<tr><td>业务层</td><td>StudentService</td><td>根容器</td><td>业务逻辑、事务边界</td></tr>
+<tr><td>持久层</td><td>StudentMapper + XML</td><td>根容器</td><td>执行 SQL、结果映射</td></tr>
+</table>
+<pre class="kpcode">浏览器 → DispatcherServlet → StudentController
+       → StudentService(@Transactional)
+       → StudentMapper（MyBatis 代理）
+       → Druid 连接池 → MySQL(student 表)
+       → 返回 JSP 渲染</pre>
+
+<h3 style="color:#0969da;margin-top:20px;">⚠️ 注意事项</h3>
+<ul>
+<li>映射文件必须放在 <code>resources/mapper/</code> 下，与 <code>mapperLocations</code> 的通配路径一致；</li>
+<li>Mapper 接口与 XML 的 <code>namespace</code> 必须完全一致，否则报 <code>Invalid bound statement</code>；</li>
+<li>根容器扫描 <code>service</code> 包，子容器扫描 <code>controller</code> 包，范围不要重叠。</li>
+</ul>
+
+</script>
+<script type="text/html" id="tpl-verify">
+
+<h3>🧪 效果验证与测试用例</h3>
+
+<h4>① 启动验证：三个"已初始化"信号</h4>
+<pre class="kpcode">// ① Druid 连接池建立
+com.alibaba.druid.pool.DruidDataSource - {dataSource-1} inited
+
+// ② Spring 根容器与 MVC 子容器启动
+Root WebApplicationContext: initialization started
+Initializing Servlet 'dispatcher'
+
+// ③ 第一次查询时打印 SQL
+==&gt;  Preparing: SELECT id, name, gender, age, major, enroll_date FROM student ORDER BY id
+==&gt; Parameters:
+&lt;==      Total: 3</pre>
+
+<h4>② 功能测试用例</h4>
+<table class="envt">
+<tr><th>场景</th><th>操作</th><th>预期结果</th></tr>
+<tr><td>列表查询</td><td>访问 <code>/student/list</code></td><td>显示 3 条学生数据</td></tr>
+<tr><td>条件查询（单条件）</td><td>姓名填"张"，其余留空</td><td>只查出张三（动态 SQL 只拼 name 条件）</td></tr>
+<tr><td>条件查询（多条件）</td><td>专业填"软件工程"，性别选"女"</td><td>查出李四</td></tr>
+<tr><td>条件查询（无条件）</td><td>全部留空直接查询</td><td>返回全部（&lt;where&gt; 不产生多余 AND）</td></tr>
+<tr><td>新增</td><td>填写完整表单提交</td><td>列表新增一行，控制台 Updates: 1</td></tr>
+<tr><td>修改</td><td>改姓名后保存</td><td>该行姓名变化，其余字段不变</td></tr>
+<tr><td>删除</td><td>点删除并确认</td><td>该行消失，控制台 Updates: 1</td></tr>
+</table>
+
+<h4>③ 事务回滚验证（@Transactional 是否真的生效）</h4>
+<p>在 <code>StudentService.deleteStudents</code> 中临时插入一行 <code>if (true) throw new RuntimeException("测试回滚");</code>，然后调一次批量删除：</p>
+<pre class="kpcode">// 控制台应看到事务回滚日志
+org.springframework.transaction.interceptor.TransactionAspectSupport -
+  Application exception overridden by rollback
+// 数据库里数据应保持不变 —— 说明事务生效</pre>
+<p>把异常代码删掉再跑一次，删除成功，说明事务范围正确。</p>
+
+<h4>④ 两个专项验证</h4>
+<ul>
+<li><b>主键回填</b>：新增后打印 <code>student.getId()</code>，应有值（useGeneratedKeys 生效）；</li>
+<li><b>驼峰映射</b>：JSP 上 <code>${s.enrollDate}</code> 能显示出日期，说明 <code>enroll_date → enrollDate</code> 自动映射成功。</li>
+</ul>
+
+<h4>⑤ 常见失败现象速查</h4>
+<ul>
+<li><code>Invalid bound statement (not found)</code> → namespace 拼错 / 方法名与 id 不一致 / XML 没被扫描到；</li>
+<li>查询结果全是 null 属性 → 没配 resultMap，也没开 <code>mapUnderscoreToCamelCase</code>；</li>
+<li><code>CannotGetJdbcConnectionException</code> → jdbc.properties 地址、账号或密码错误；</li>
+<li>注入 Mapper 报找不到 Bean → <code>MapperScannerConfigurer</code> 的 basePackage 写错，或类没编译。</li>
+</ul>
+
+</script>
+<script type="text/html" id="tpl-std">
+
+<h3>📐 编码规范与易错点</h3>
+
+<h4>一、MyBatis 工程规范</h4>
+<table class="envt">
+<tr><th>规范项</th><th>正确做法</th><th>错误做法</th></tr>
+<tr><td>SQL 位置</td><td>复杂 SQL 放 XML，简单固定 SQL 可用注解</td><td>全部用字符串拼接写在 Java 里</td></tr>
+<tr><td>传参</td><td>一律用 <code>#{}</code></td><td>用 <code>${}</code> 拼用户输入（SQL 注入）</td></tr>
+<tr><td>列名写法</td><td>用 <code>&lt;sql&gt;</code> 片段复用列清单</td><td>每个 select 都手抄一遍列名</td></tr>
+<tr><td>结果映射</td><td>显式 resultMap + 开启驼峰映射</td><td>靠列别名硬凑</td></tr>
+<tr><td>事务边界</td><td>加在 Service 方法上</td><td>加在 Controller 或 Mapper 上</td></tr>
+<tr><td>Mapper 接口</td><td>一个接口配一个同名 XML，命名一致</td><td>一个 XML 里塞多个不相关实体</td></tr>
+</table>
+
+<h4>二、8 个高频错误（课堂统计 Top 8）</h4>
+<div class="err-list">
+<div class="err-item">
+<span class="err-no">1</span>
+<div><b>Invalid bound statement (not found)</b><br>
+<span class="err-why">原因：XML 的 namespace 不是接口全限定名，或标签 id 与方法名不一致，或 XML 不在 mapperLocations 路径下。</span><br>
+<span class="err-fix">✅ 修复：三者逐一核对；确认 mapping 路径为 <code>classpath:mapper/*.xml</code>。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">2</span>
+<div><b>用 ${} 导致 SQL 注入</b><br>
+<span class="err-why">原因：<code>WHERE name = '${name}'</code> 会把用户输入直接拼进 SQL，输入 <code>' OR '1'='1</code> 即可绕过条件。</span><br>
+<span class="err-fix">✅ 修复：值类型参数一律用 <code>#{}</code>，只有表名/列名这种无法预编译的场景才用 <code>${}</code> 并做白名单。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">3</span>
+<div><b>查询结果对象属性全是 null</b><br>
+<span class="err-why">原因：列名 <code>enroll_date</code> 与属性名 <code>enrollDate</code> 不匹配，且没开驼峰映射。</span><br>
+<span class="err-fix">✅ 修复：开启 <code>mapUnderscoreToCamelCase</code>，或写 resultMap 显式映射。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">4</span>
+<div><b>&lt;where&gt; 里第一条条件带了 AND 导致语法错</b><br>
+<span class="err-why">原因：手写 WHERE 1=1 或忘写 &lt;where&gt;，条件全不成立时 SQL 语法错误。</span><br>
+<span class="err-fix">✅ 修复：用 <code>&lt;where&gt;</code> 包裹，它会自动去掉开头多余的 AND。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">5</span>
+<div><b>&lt;set&gt; 结尾多一个逗号</b><br>
+<span class="err-why">原因：手写 UPDATE 时最后一个 <code>&lt;if&gt;</code> 后留了逗号，产生 <code>SET name='x', WHERE ...</code>。</span><br>
+<span class="err-fix">✅ 修复：用 <code>&lt;set&gt;</code> 包裹，自动去掉结尾逗号。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">6</span>
+<div><b>动态 SQL 的 test 里用 == 比较字符串</b><br>
+<span class="err-why">原因：OGNL 表达式里字符串比较要用 <code>==</code> 配合单引号，写错会导致条件恒真或恒假。</span><br>
+<span class="err-fix">✅ 修复：<code>test="gender != null and gender != ''"</code>；严格区分空串与 null。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">7</span>
+<div><b>@Transactional 不生效</b><br>
+<span class="err-why">原因：少配 <code>&lt;tx:annotation-driven/&gt;</code>，或注解加在 Controller 上，或同类内部方法自调用（不走代理）。</span><br>
+<span class="err-fix">✅ 修复：三件套配齐，注解加到 Service 的对外方法上。</span></div>
+</div>
+<div class="err-item">
+<span class="err-no">8</span>
+<div><b>批量删除参数名对不上</b><br>
+<span class="err-why">原因：接口方法收 List 但没加 <code>@Param</code>，XML 里仍写 <code>collection="list"</code> 与新的命名不符。</span><br>
+<span class="err-fix">✅ 修复：接口写 <code>deleteBatch(@Param("ids") List&lt;Integer&gt; ids)</code>，XML 用 <code>collection="ids"</code>。</span></div>
+</div>
+</div>
+
+</script>
+<script type="text/html" id="tpl-summary">
+
+<h3>📚 知识点全景地图</h3>
+<p style="margin-bottom:12px;">本次课按代码出现顺序，共涉及 <b>15</b> 个知识点。点击任一卡片可直接跳转到对应代码行查看讲解：</p>
+<div class="sumgrid" id="sumGrid4"></div>
+
+<h3 style="margin-top:34px;">🧠 详细分类总结</h3>
+
+<div class="summary-grid">
+<div class="sum-card">
+<h4>🧩 MyBatis 基础</h4>
+<ul>
+<li><b>定位</b>：半自动 ORM，SQL 自己写，其余交给框架；</li>
+<li><b>全局配置</b>：mybatis-config.xml 里的 settings（驼峰、日志、缓存）；</li>
+<li><b>核心对象</b>：SqlSessionFactory 由 spring 管理，全局单例。</li>
+</ul>
+</div>
+
+<div class="sum-card">
+<h4>🗂️ Mapper 与映射文件</h4>
+<ul>
+<li><b>接口即 DAO</b>：声明方法即可，实现由 MyBatis 动态生成；</li>
+<li><b>绑定规则</b>：namespace = 接口全限定名，id = 方法名；</li>
+<li><b>扫描配置</b>：MapperScannerConfigurer 指定 basePackage；</li>
+<li><b>四大标签</b>：select / insert / update / delete。</li>
+</ul>
+</div>
+
+<div class="sum-card">
+<h4>🔄 参数与结果</h4>
+<ul>
+<li><b>#{}</b> 预编译防注入，首选；<b>${}</b> 字符串拼接，慎用；</li>
+<li><b>@Param</b> 多参数命名，XML 里可直接引用；</li>
+<li><b>resultMap</b> 显式映射，<b>mapUnderscoreToCamelCase</b> 自动兜底；</li>
+<li><b>&lt;sql&gt; + &lt;include&gt;</b> 复用列名清单。</li>
+</ul>
+</div>
+
+<div class="sum-card">
+<h4>⚡ 动态 SQL</h4>
+<ul>
+<li><b>&lt;if&gt;</b> 条件拼装，配合 <b>&lt;where&gt;</b> 处理 WHERE 前缀；</li>
+<li><b>&lt;set&gt;</b> 处理 UPDATE 的尾部逗号，实现局部更新；</li>
+<li><b>&lt;foreach&gt;</b> 拼 IN 列表与批量插入；</li>
+<li><b>注解 SQL</b>：简单固定 SQL 用 @Select 等，复杂 SQL 归 XML。</li>
+</ul>
+</div>
+
+<div class="sum-card">
+<h4>🔗 SSM 整合</h4>
+<ul>
+<li><b>五步走</b>：依赖 → 数据源 → SqlSessionFactory → Mapper 扫描 → 事务；</li>
+<li><b>容器分工</b>：根容器装数据源/MyBatis/事务/Service，子容器只装 Controller；</li>
+<li><b>调用链</b>：Controller → Service → Mapper → Druid → MySQL。</li>
+</ul>
+</div>
+
+<div class="sum-card">
+<h4>🛡️ 事务与调试</h4>
+<ul>
+<li><b>声明式事务</b>：DataSourceTransactionManager + <code>&lt;tx:annotation-driven/&gt;</code> + @Transactional；</li>
+<li><b>事务边界</b>：加在 Service 对外方法，不要加在 Controller；</li>
+<li><b>SQL 日志</b>：logImpl=STDOUT_LOGGING，排查问题的第一入口。</li>
+</ul>
+</div>
+</div>
+
+<h3 style="margin-top:30px;">🎓 四次课结课总结</h3>
+<table class="envt">
+<tr><th>次课</th><th>主题</th><th>交付成果</th></tr>
+<tr><td>第 1 次</td><td>JSP 开发模型与 Spring 入门</td><td>spring-ioc-student：IoC / DI 基础</td></tr>
+<tr><td>第 2 次</td><td>Spring MVC 基础与执行流程</td><td>springmvc-student：控制器 + 视图 + 拦截器</td></tr>
+<tr><td>第 3 次</td><td>请求处理、数据处理与 RESTful</td><td>springmvc-rest-student：RESTful 接口 + Ajax</td></tr>
+<tr><td>第 4 次</td><td>MyBatis 与 SSM 整合</td><td>ssm-student：完整 SSM 三层架构</td></tr>
+</table>
+<p style="margin-top:10px;color:#57606a;">同一个「学生信息管理系统」在四次课里逐步演进：手写 Servlet → Spring MVC → RESTful → SSM，每次都在上一版基础上替换一层、保留其余部分，最终得到一个可直接用于课程设计的技术骨架。</p>
+
+<h3 style="margin-top:26px;">💪 学完本次课你已经掌握了</h3>
+<ul>
+<li>能说清 MyBatis 与 JDBC 的差异，以及为什么选半自动 ORM；</li>
+<li>能独立完成 MyBatis 工程配置：数据源、SqlSessionFactory、Mapper 扫描、别名包；</li>
+<li>能写 Mapper 接口 + 映射文件，用动态 SQL 完成条件查询、局部更新与批量操作；</li>
+<li>能配置声明式事务并验证回滚是否生效；</li>
+<li>能整合出完整的 SSM 三层项目，并借助 SQL 日志快速定位问题。</li>
+</ul>
+
+</script>
+
+<script>
+
+function installWatermarkAndCopyright(){
+  var watermark = document.getElementById('__wm__');
+  var copyright = document.getElementById('__cr__');
+
+  // ============ 水印（浅灰色fixed铺满视口，随滚动始终可见，不依赖页面高度）============
+  if (typeof SHOW_WATERMARK !== 'undefined' && SHOW_WATERMARK) {
+    if (watermark) watermark.remove();
+    watermark = document.createElement('div');
+    watermark.id = '__wm__';
+    document.body.appendChild(watermark);
+
+    var text = (typeof WATERMARK_TEXT !== 'undefined') ? WATERMARK_TEXT : '';
+    var fontSize = 16;
+    var ls = 2;
+    // 用隐藏探针实测文字像素宽度，避免按字数估算偏差导致长文字重叠
+    var probe = document.createElement('span');
+    probe.textContent = text;
+    probe.style.cssText = 'position:absolute;left:-99999px;top:-99999px;visibility:hidden;white-space:nowrap;'
+      + 'font-size:' + fontSize + 'px;letter-spacing:' + ls + 'px;font-weight:400;';
+    document.body.appendChild(probe);
+    var textPixelWidth = probe.offsetWidth || (text.length || 10) * (fontSize + ls);
+    document.body.removeChild(probe);
+    var textPixelHeight = Math.ceil(fontSize * 1.5);
+    var rad = 25 * Math.PI / 180;
+    var spanW = textPixelWidth * Math.cos(rad) + textPixelHeight * Math.sin(rad);
+    var spanH = textPixelWidth * Math.sin(rad) + textPixelHeight * Math.cos(rad);
+    var stepX = Math.ceil(spanW * 1.25) + 20;
+    var stepY = Math.ceil(spanH * 1.35) + 24;
+    var vw = window.innerWidth;
+    var vh = window.innerHeight;
+    // 多铺一圈，视口滚动resize时不出现空白
+    var cols = Math.ceil(vw / stepX) + 3;
+    var rows = Math.ceil(vh / stepY) + 3;
+
+    watermark.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9998;pointer-events:none;overflow:hidden;';
+    var frag = document.createDocumentFragment();
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        var t = document.createElement('span');
+        t.textContent = text;
+        // 奇数行错开半个步长，形成菱形交错
+        var offsetX = (r % 2 === 0) ? 0 : stepX / 2;
+        t.style.cssText = 'position:absolute;'
+          + 'left:' + (c * stepX + offsetX - stepX) + 'px;'
+          + 'top:'  + (r * stepY - stepY) + 'px;'
+          + 'font-size:' + fontSize + 'px;'
+          + 'color:#a8a8a8;'                  // 浅灰色
+          + 'opacity:0.11;'                   // 极淡，仅隐约可见
+          + 'font-weight:400;'
+          + 'letter-spacing:2px;'
+          + 'white-space:nowrap;'
+          + 'transform:rotate(-25deg);'
+          + 'transform-origin:left top;'
+          + 'user-select:none;';
+        frag.appendChild(t);
+      }
+    }
+    watermark.appendChild(frag);
+  } else {
+    if (watermark) { watermark.remove(); watermark = null; }
+  }
+
+  // ============ 版权信息条（追加到 main 末尾）============
+  if (typeof SHOW_COPYRIGHT !== 'undefined' && SHOW_COPYRIGHT) {
+    if (copyright) copyright.remove();
+    copyright = document.createElement('div');
+    copyright.id = '__cr__';
+    copyright.style.cssText = 'text-align:center;padding:22px 20px;color:#8a8f98;font-size:12px;border-top:1px solid #eaecef;background:#f6f8fa;margin-top:40px;line-height:1.9;clear:both;';
+    var main = document.getElementById('main');
+    var projName = document.title;
+    copyright.innerHTML = '<div style="font-weight:600;color:#57606a;margin-bottom:4px;letter-spacing:0.5px;">'
+      + ((typeof COPYRIGHT_TEXT !== 'undefined') ? COPYRIGHT_TEXT : '')
+      + '</div>'
+      + '<div>项目：<b style="color:#0969da;">' + projName + '</b> · 课时：4×40分钟=160分钟 · 适用环境：JDK 17 + IDEA 2024.1 + Tomcat 10.1.59 + Maven 3.9+</div>';
+    if (main) main.appendChild(copyright);
+    else document.body.appendChild(copyright);
+  } else {
+    if (copyright) { copyright.remove(); copyright = null; }
+  }
+}
+window.addEventListener('resize', function(){ installWatermarkAndCopyright(); });
+
+var _origRender = render;
+render = function(){
+  try { _origRender.apply(this, arguments); }
+  catch(e){ console.error(e); }
+  // 切换步骤/知识点后面板展开可能改变布局，重新铺设一次
+  setTimeout(installWatermarkAndCopyright, 100);
+};
+
+// 首次渲染
+render();
+
+</script>
+</body>
+</html>
