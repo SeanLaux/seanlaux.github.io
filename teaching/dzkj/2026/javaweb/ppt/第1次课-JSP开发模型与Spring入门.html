@@ -804,6 +804,7 @@ public class SpringConfig {
 
     /** 把 StudentDao 注册进容器（等价于 XML 里的 <bean id="studentDao" .../>） */
     @Bean
+    @Primary
     public StudentDao studentDao() {
         return new StudentDao();
     }
